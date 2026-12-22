@@ -4,7 +4,8 @@ use std::path::PathBuf;
 
 use tantivy::tokenizer::{TextAnalyzer, Token};
 use tantivy_arabic_analyzer::{
-    AR_STOPWORDS, ArabicTokenizer, ISO_AR_STOPWORDS, NormalizationFilter, StopWordFilter,
+    AR_STOPWORDS, ArabicTokenizer, ISO_AR_STOPWORDS, LUCENE_AR_STOPWORDS, NormalizationFilter,
+    StopWordFilter,
 };
 use tantivy_tokenizer_api::TokenStream;
 use unicode_normalization::UnicodeNormalization;
@@ -333,6 +334,10 @@ fn stopword_data_files_match_embedded_lists_and_reference() {
     assert_eq!(
         iso_words.iter().map(String::as_str).collect::<Vec<_>>(),
         ISO_AR_STOPWORDS
+    );
+    assert_eq!(
+        lucene_words.iter().map(String::as_str).collect::<Vec<_>>(),
+        LUCENE_AR_STOPWORDS
     );
 
     let default_set: HashSet<&str> = default_words.iter().map(String::as_str).collect();

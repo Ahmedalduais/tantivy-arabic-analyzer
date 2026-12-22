@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ArabicAnalyzer`, `ArabicAnalyzerBuilder`, and `ArabicAnalyzerConfig`: an
+  assembled analyzer that chains `ArabicTokenizer → NormalizationFilter →
+  StopWordFilter → StemmerFilter`. It implements Tantivy's `Tokenizer`,
+  implements `Clone + Send + Sync + 'static`, and registers in one line with
+  `index.tokenizers().register("arabic", analyzer)`. Presets:
+  `arabic_search()` (the default; all seven normalization options including
+  `ة → ه` and `ى → ي`, the 442-word default stop list, light stemmer),
+  `lucene_compatible()` (same normalization and stemming with the 88-word
+  normalized Lucene stop list, exported as `LUCENE_AR_STOPWORDS`), and
+  `minimal()` (tokenization only, with no NFC, normalization, stop words, or
+  stemming). The builder can toggle each stage and option and accepts custom
+  stop-word lists and `StemmerKind` (including `Snowball` with the `snowball`
+  feature). All 44 rows of `data/golden/analyzer.tsv` and the analyzer rows of
+  `data/golden/edge_cases.tsv` pass for their presets; see
+  `examples/basic.rs`.
 - `ArabicTokenizer`, an Arabic-aware Tantivy tokenizer that keeps diacritics,
   tatweel, letters, and digits inside tokens and reports byte offsets.
 - `NormalizationFilter`, a Tantivy token filter that applies NFC, removes Arabic

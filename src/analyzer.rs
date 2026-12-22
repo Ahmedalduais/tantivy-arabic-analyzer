@@ -1,0 +1,500 @@
+//! Assembled Arabic analyzer for Tantivy.
+//!
+//! [`ArabicAnalyzer`] combines [`ArabicTokenizer`] with the optional
+//! [`NormalizationFilter`], [`StopWordFilter`], and [`StemmerFilter`] stages in
+//! the fixed order normalization → stop words → stemming. It implements
+//! [`Tokenizer`], so it can be registered directly with
+//! `index.tokenizers().register("arabic", analyzer)` and used by Tantivy's
+//! indexing and query pipelines.
+//!
+//! The analyzer is cheap to clone and is `Send + Sync + 'static`. It can be
+//! built from a preset with [`ArabicAnalyzer::default`],
+//! [`ArabicAnalyzer::arabic_search`], [`ArabicAnalyzer::lucene_compatible`], or
+//! [`ArabicAnalyzer::minimal`], from an [`ArabicAnalyzerConfig`] with
+//! [`ArabicAnalyzer::from_config`], or step by step with
+//! [`ArabicAnalyzer::builder`].
+//!
+//! # Example
+//!
+//! ```
+//! use tantivy_arabic_analyzer::ArabicAnalyzer;
+//! use tantivy_tokenizer_api::TokenStream;
+//!
+//! let mut analyzer = ArabicAnalyzer::default();
+//! let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
+//! let mut tokens = Vec::new();
+//! while let Some(token) = stream.next() {
+//!     tokens.push(token.text.clone());
+//! }
+//! assert_eq!(tokens, ["كتاب", "مكتب"]);
+//! ```
+
+use std::fmt;
+
+use tantivy_tokenizer_api::{BoxTokenStream, TokenFilter, Tokenizer};
+
+use crate::config::ArabicAnalyzerConfig;
+use crate::normalize::NormalizationFilter;
+use crate::stemmer::{StemmerFilter, StemmerKind};
+use crate::stopwords::StopWordFilter;
+use crate::tokenizer::ArabicTokenizer;
+
+/// Internal object-safe view of a [`Tokenizer`] used to compose an optional
+/// chain of filters while keeping [`ArabicAnalyzer`] cloneable.
+trait ErasedTokenizer: Send + Sync + 'static {
+    fn erased_token_stream<'a>(&'a mut self, text: &'a str) -> BoxTokenStream<'a>;
+    fn erased_clone(&self) -> Box<dyn ErasedTokenizer>;
+}
+
+impl<T: Tokenizer> ErasedTokenizer for T {
+    fn erased_token_stream<'a>(&'a mut self, text: &'a str) -> BoxTokenStream<'a> {
+        BoxTokenStream::new(Tokenizer::token_stream(self, text))
+    }
+
+    fn erased_clone(&self) -> Box<dyn ErasedTokenizer> {
+        Box::new(self.clone())
+    }
+}
+
+/// Cloneable owner of an erased tokenizer chain.
+struct DynTokenizer(Box<dyn ErasedTokenizer>);
+
+impl DynTokenizer {
+    fn new<T: Tokenizer>(tokenizer: T) -> Self {
+        Self(Box::new(tokenizer))
+    }
+}
+
+impl Clone for DynTokenizer {
+    fn clone(&self) -> Self {
+        Self(self.0.erased_clone())
+    }
+}
+
+impl fmt::Debug for DynTokenizer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DynTokenizer")
+    }
+}
+
+impl Tokenizer for DynTokenizer {
+    type TokenStream<'a> = BoxTokenStream<'a>;
+
+    fn token_stream<'a>(&'a mut self, text: &'a str) -> Self::TokenStream<'a> {
+        self.0.erased_token_stream(text)
+    }
+}
+
+/// Assembles the configured tokenizer and filter chain.
+fn build_pipeline(config: &ArabicAnalyzerConfig) -> DynTokenizer {
+    let mut pipeline = DynTokenizer::new(ArabicTokenizer::new());
+
+    if config.normalize {
+        let normalization = NormalizationFilter::default()
+            .strip_diacritics(config.strip_diacritics)
+            .strip_tatweel(config.strip_tatweel)
+            .normalize_alef(config.normalize_alef)
+            .normalize_ta_marbuta(config.normalize_ta_marbuta)
+            .normalize_alef_maksura(config.normalize_alef_maksura)
+            .lowercase_latin(config.lowercase_latin)
+            .normalize_digits(config.normalize_digits);
+        pipeline = DynTokenizer::new(normalization.transform(pipeline));
+    }
+
+    if config.stopwords.is_enabled() {
+        pipeline = DynTokenizer::new(config.stopwords.clone().transform(pipeline));
+    }
+
+    if let Some(kind) = config.stemmer {
+        let stemmer = StemmerFilter::default().with_kind(kind);
+        pipeline = DynTokenizer::new(stemmer.transform(pipeline));
+    }
+
+    pipeline
+}
+
+/// Ready-to-use Arabic analyzer for Tantivy.
+///
+/// The pipeline runs in a fixed order:
+///
+/// 1. [`ArabicTokenizer`] splits the input into Arabic-aware tokens.
+/// 2. [`NormalizationFilter`] runs when [`ArabicAnalyzerConfig::normalize`] is
+///    `true` (NFC, diacritics/tatweel removal, and the configured letter
+///    mappings).
+/// 3. [`StopWordFilter`] drops matching tokens when it is enabled.
+/// 4. [`StemmerFilter`] stems each surviving token when
+///    [`ArabicAnalyzerConfig::stemmer`] is `Some`.
+///
+/// Offsets and positions always refer to the original token stream: filters
+/// that drop tokens (normalization producing an empty token or stop-word
+/// removal) leave gaps in `position`, and never change `offset_from` or
+/// `offset_to`.
+///
+/// `ArabicAnalyzer` implements [`Tokenizer`] and is `Clone + Send + Sync +
+/// 'static`, so it can be registered with Tantivy and reused across as many
+/// `token_stream` calls as needed without leaking state between calls.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicAnalyzer, StemmerKind};
+/// use tantivy_tokenizer_api::TokenStream;
+///
+/// let mut analyzer = ArabicAnalyzer::builder()
+///     .with_default_stopwords(true)
+///     .with_stemmer(StemmerKind::Light)
+///     .build();
+/// let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
+/// let mut tokens = Vec::new();
+/// while let Some(token) = stream.next() {
+///     tokens.push(token.text.clone());
+/// }
+/// assert_eq!(tokens, ["كتاب", "مكتب"]);
+/// ```
+#[derive(Clone, Debug)]
+pub struct ArabicAnalyzer {
+    config: ArabicAnalyzerConfig,
+    pipeline: DynTokenizer,
+}
+
+impl Default for ArabicAnalyzer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ArabicAnalyzer {
+    /// Creates an analyzer with the default [`ArabicAnalyzerConfig`], which is
+    /// the `arabic_search` preset.
+    pub fn new() -> Self {
+        Self::from_config(ArabicAnalyzerConfig::default())
+    }
+
+    /// Creates an analyzer using the `arabic_search` preset.
+    ///
+    /// This is the same as [`ArabicAnalyzer::new`] and
+    /// [`ArabicAnalyzer::default`].
+    pub fn arabic_search() -> Self {
+        Self::from_config(ArabicAnalyzerConfig::arabic_search())
+    }
+
+    /// Creates an analyzer using the `lucene_compatible` preset: all
+    /// normalization options, the 88-word normalized Lucene stop list, and
+    /// the light stemmer.
+    pub fn lucene_compatible() -> Self {
+        Self::from_config(ArabicAnalyzerConfig::lucene_compatible())
+    }
+
+    /// Creates an analyzer using the `minimal` preset: tokenization only.
+    pub fn minimal() -> Self {
+        Self::from_config(ArabicAnalyzerConfig::minimal())
+    }
+
+    /// Creates an analyzer from an explicit [`ArabicAnalyzerConfig`].
+    pub fn from_config(config: ArabicAnalyzerConfig) -> Self {
+        let pipeline = build_pipeline(&config);
+        Self { config, pipeline }
+    }
+
+    /// Creates a builder initialized with the default `arabic_search` config.
+    pub fn builder() -> ArabicAnalyzerBuilder {
+        ArabicAnalyzerBuilder::new()
+    }
+
+    /// Returns the configuration this analyzer was built from.
+    pub fn config(&self) -> &ArabicAnalyzerConfig {
+        &self.config
+    }
+
+    /// Creates a token stream for `text`.
+    ///
+    /// This is a convenience wrapper around the [`Tokenizer`] implementation;
+    /// it borrows the analyzer mutably for the lifetime of the stream.
+    pub fn token_stream<'a>(&'a mut self, text: &'a str) -> BoxTokenStream<'a> {
+        Tokenizer::token_stream(&mut self.pipeline, text)
+    }
+}
+
+impl From<ArabicAnalyzerConfig> for ArabicAnalyzer {
+    fn from(config: ArabicAnalyzerConfig) -> Self {
+        Self::from_config(config)
+    }
+}
+
+impl Tokenizer for ArabicAnalyzer {
+    type TokenStream<'a> = BoxTokenStream<'a>;
+
+    fn token_stream<'a>(&'a mut self, text: &'a str) -> Self::TokenStream<'a> {
+        Tokenizer::token_stream(&mut self.pipeline, text)
+    }
+}
+
+/// Builder for [`ArabicAnalyzer`].
+///
+/// The builder starts from the default [`ArabicAnalyzerConfig::arabic_search`]
+/// preset. Every setter returns the updated builder, so calls can be chained.
+/// Use [`ArabicAnalyzerBuilder::from_config`] to start from
+/// [`ArabicAnalyzerConfig::lucene_compatible`],
+/// [`ArabicAnalyzerConfig::minimal`], or a customized config.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+///
+/// let analyzer = ArabicAnalyzer::builder()
+///     .normalize(true)
+///     .strip_diacritics(true)
+///     .normalize_ta_marbuta(true)
+///     .normalize_alef_maksura(true)
+///     .with_default_stopwords(true)
+///     .build();
+/// assert_eq!(analyzer.config(), &ArabicAnalyzerConfig::arabic_search());
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ArabicAnalyzerBuilder {
+    config: ArabicAnalyzerConfig,
+}
+
+impl ArabicAnalyzerBuilder {
+    /// Creates a builder initialized with the default `arabic_search` config.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Creates a builder initialized from `config`.
+    pub fn from_config(config: ArabicAnalyzerConfig) -> Self {
+        Self { config }
+    }
+
+    /// Returns the configuration currently accumulated by the builder.
+    pub fn config(&self) -> &ArabicAnalyzerConfig {
+        &self.config
+    }
+
+    /// Consumes the builder and returns the accumulated configuration.
+    pub fn into_config(self) -> ArabicAnalyzerConfig {
+        self.config
+    }
+
+    /// Consumes the builder and builds the [`ArabicAnalyzer`].
+    pub fn build(self) -> ArabicAnalyzer {
+        ArabicAnalyzer::from_config(self.config)
+    }
+
+    /// Enables or disables the whole normalization stage.
+    ///
+    /// When set to `false`, NFC and all seven normalization options are
+    /// skipped. Individual option setters below do not change this switch.
+    pub fn normalize(mut self, enabled: bool) -> Self {
+        self.config.normalize = enabled;
+        self
+    }
+
+    /// Enables or disables diacritics removal.
+    pub fn strip_diacritics(mut self, enabled: bool) -> Self {
+        self.config.strip_diacritics = enabled;
+        self
+    }
+
+    /// Enables or disables tatweel removal.
+    pub fn strip_tatweel(mut self, enabled: bool) -> Self {
+        self.config.strip_tatweel = enabled;
+        self
+    }
+
+    /// Enables or disables mapping of `آ`, `أ`, `إ`, and `ٱ` to `ا`.
+    pub fn normalize_alef(mut self, enabled: bool) -> Self {
+        self.config.normalize_alef = enabled;
+        self
+    }
+
+    /// Enables or disables mapping of ta marbuta `ة` to `ه`.
+    pub fn normalize_ta_marbuta(mut self, enabled: bool) -> Self {
+        self.config.normalize_ta_marbuta = enabled;
+        self
+    }
+
+    /// Enables or disables mapping of alef maksura `ى` to `ي`.
+    pub fn normalize_alef_maksura(mut self, enabled: bool) -> Self {
+        self.config.normalize_alef_maksura = enabled;
+        self
+    }
+
+    /// Enables or disables ASCII Latin lowercasing.
+    pub fn lowercase_latin(mut self, enabled: bool) -> Self {
+        self.config.lowercase_latin = enabled;
+        self
+    }
+
+    /// Enables or disables folding of Arabic-Indic and Extended
+    /// Arabic-Indic digits to ASCII `0`–`9`.
+    pub fn normalize_digits(mut self, enabled: bool) -> Self {
+        self.config.normalize_digits = enabled;
+        self
+    }
+
+    /// Replaces the stop-word filter configuration.
+    ///
+    /// This can enable, disable, or customize the whole stop-word stage.
+    pub fn with_stopword_filter(mut self, filter: StopWordFilter) -> Self {
+        self.config.stopwords = filter;
+        self
+    }
+
+    /// Enables or disables the embedded 442-word default stop list while
+    /// keeping the rest of the stop-word configuration.
+    pub fn with_default_stopwords(mut self, enabled: bool) -> Self {
+        self.config.stopwords = self.config.stopwords.with_default_stopwords(enabled);
+        self
+    }
+
+    /// Enables or disables the separate 432-word ISO stop list.
+    pub fn with_iso_stopwords(mut self, enabled: bool) -> Self {
+        self.config.stopwords = self.config.stopwords.with_iso_stopwords(enabled);
+        self
+    }
+
+    /// Enables or disables the stop-word filter completely.
+    pub fn with_stopwords_enabled(mut self, enabled: bool) -> Self {
+        self.config.stopwords = self.config.stopwords.with_enabled(enabled);
+        self
+    }
+
+    /// Replaces the configured stop lists with custom words, enabling the
+    /// stop-word filter.
+    pub fn with_stopwords<I, S>(mut self, words: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.config.stopwords = self.config.stopwords.with_stopwords(words);
+        self
+    }
+
+    /// Adds custom words to the configured stop lists, enabling the
+    /// stop-word filter.
+    pub fn add_stopwords<I, S>(mut self, words: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.config.stopwords = self.config.stopwords.add_stopwords(words);
+        self
+    }
+
+    /// Selects the stemming algorithm.
+    pub fn with_stemmer(mut self, kind: StemmerKind) -> Self {
+        self.config.stemmer = Some(kind);
+        self
+    }
+
+    /// Disables stemming.
+    pub fn without_stemmer(mut self) -> Self {
+        self.config.stemmer = None;
+        self
+    }
+}
+
+impl From<ArabicAnalyzerConfig> for ArabicAnalyzerBuilder {
+    fn from(config: ArabicAnalyzerConfig) -> Self {
+        Self::from_config(config)
+    }
+}
+
+impl From<ArabicAnalyzerBuilder> for ArabicAnalyzerConfig {
+    fn from(builder: ArabicAnalyzerBuilder) -> Self {
+        builder.into_config()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tantivy::tokenizer::TextAnalyzer;
+    use tantivy_tokenizer_api::{TokenStream, Tokenizer};
+
+    use super::ArabicAnalyzer;
+    use crate::config::ArabicAnalyzerConfig;
+
+    fn texts(analyzer: &mut ArabicAnalyzer, input: &str) -> Vec<String> {
+        let mut stream = Tokenizer::token_stream(analyzer, input);
+        let mut tokens = Vec::new();
+        while let Some(token) = stream.next() {
+            tokens.push(token.text.clone());
+        }
+        tokens
+    }
+
+    #[test]
+    fn analyzer_and_builder_defaults_match_arabic_search() {
+        let expected = ArabicAnalyzerConfig::arabic_search();
+        assert_eq!(ArabicAnalyzer::new().config(), &expected);
+        assert_eq!(ArabicAnalyzer::default().config(), &expected);
+        assert_eq!(ArabicAnalyzer::arabic_search().config(), &expected);
+        assert_eq!(ArabicAnalyzer::builder().build().config(), &expected);
+        assert_eq!(
+            ArabicAnalyzer::builder().config(),
+            &ArabicAnalyzerConfig::default()
+        );
+        assert_eq!(
+            super::ArabicAnalyzerBuilder::from(expected.clone())
+                .build()
+                .config(),
+            &expected
+        );
+        assert_eq!(
+            ArabicAnalyzerConfig::from(super::ArabicAnalyzerBuilder::new()),
+            expected
+        );
+    }
+
+    #[test]
+    fn builder_can_toggle_stages_and_options() {
+        let minimal = ArabicAnalyzer::builder()
+            .normalize(false)
+            .with_stopwords_enabled(false)
+            .without_stemmer()
+            .build();
+        assert!(!minimal.config().normalize);
+        assert!(!minimal.config().stopwords.is_enabled());
+        assert_eq!(minimal.config().stemmer, None);
+        assert_eq!(
+            texts(&mut minimal.clone(), "والكتابُ في المكتبةِ"),
+            ["والكتابُ", "في", "المكتبةِ"]
+        );
+
+        let custom = ArabicAnalyzer::builder()
+            .normalize_ta_marbuta(false)
+            .normalize_alef_maksura(false)
+            .without_stemmer()
+            .build();
+        assert_eq!(texts(&mut custom.clone(), "المكتبة"), ["المكتبة"]);
+        assert_eq!(texts(&mut custom.clone(), "مصطفى"), ["مصطفى"]);
+
+        let without_diacritics = ArabicAnalyzer::builder()
+            .strip_diacritics(false)
+            .without_stemmer()
+            .build();
+        assert_eq!(texts(&mut without_diacritics.clone(), "كِتَاب"), ["كِتَاب"]);
+
+        let keep_stopwords = ArabicAnalyzer::builder()
+            .with_default_stopwords(false)
+            .without_stemmer()
+            .build();
+        assert_eq!(
+            texts(&mut keep_stopwords.clone(), "في المكتبة"),
+            ["في", "المكتبه"]
+        );
+    }
+
+    #[test]
+    fn analyzer_works_as_tantivy_text_analyzer() {
+        let mut analyzer = TextAnalyzer::from(ArabicAnalyzer::default());
+        let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
+        let mut tokens = Vec::new();
+        while let Some(token) = stream.next() {
+            tokens.push(token.text.clone());
+        }
+        assert_eq!(tokens, ["كتاب", "مكتب"]);
+    }
+}

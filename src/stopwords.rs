@@ -8,7 +8,9 @@
 //! [`AR_STOPWORDS`]. The standalone ISO list is also exported as
 //! [`ISO_AR_STOPWORDS`] and can be enabled on its own with
 //! [`StopWordFilter::with_iso_stopwords`] when the default list is disabled or
-//! replaced; all of its words are already included in the default list.
+//! replaced; all of its words are already included in the default list. The
+//! 88-word normalized Lucene list is exported as [`LUCENE_AR_STOPWORDS`] and is
+//! used by the `lucene_compatible` analyzer preset.
 //!
 //! Matching uses hash sets (O(1) average). A token is first compared literally
 //! with the configured sets. On a miss, a reusable scratch buffer computes its
@@ -46,6 +48,100 @@ use std::sync::{Arc, LazyLock};
 use tantivy_tokenizer_api::{Token, TokenFilter, TokenStream, Tokenizer};
 
 use crate::normalize::{NormalizationFilter, normalize_into};
+
+/// The 88 normalized Arabic stop words from
+/// `data/stopwords/lucene-ar-normalized.txt`, used by the
+/// `lucene_compatible` analyzer preset.
+pub const LUCENE_AR_STOPWORDS: [&str; 88] = [
+    "من",
+    "ومن",
+    "منها",
+    "منه",
+    "في",
+    "وفي",
+    "فيها",
+    "فيه",
+    "و",
+    "ف",
+    "ثم",
+    "او",
+    "ب",
+    "بها",
+    "به",
+    "ا",
+    "اي",
+    "لا",
+    "ولا",
+    "الا",
+    "لكن",
+    "ما",
+    "وما",
+    "كما",
+    "فما",
+    "عن",
+    "مع",
+    "اذا",
+    "ان",
+    "انها",
+    "انه",
+    "بان",
+    "فان",
+    "وان",
+    "التي",
+    "الذي",
+    "الذين",
+    "الي",
+    "علي",
+    "عليها",
+    "عليه",
+    "اما",
+    "ايضا",
+    "كل",
+    "وكل",
+    "لم",
+    "ولم",
+    "لن",
+    "ولن",
+    "هي",
+    "هو",
+    "وهي",
+    "وهو",
+    "فهي",
+    "فهو",
+    "انت",
+    "لك",
+    "لها",
+    "له",
+    "هذه",
+    "هذا",
+    "تلك",
+    "ذلك",
+    "هناك",
+    "كانت",
+    "كان",
+    "يكون",
+    "تكون",
+    "وكانت",
+    "وكان",
+    "غير",
+    "بعض",
+    "قد",
+    "نحو",
+    "بين",
+    "بينما",
+    "منذ",
+    "ضمن",
+    "حيث",
+    "الان",
+    "خلال",
+    "بعد",
+    "قبل",
+    "حتي",
+    "عند",
+    "عندما",
+    "لدي",
+    "جميع",
+];
 
 /// The 442 default Arabic stop words, normalized and unique, in the order of
 /// `data/stopwords/default-ar.txt`: the deduplicated union of 88 normalized
@@ -1215,7 +1311,8 @@ impl<T: TokenStream> TokenStream for StopWordTokenStream<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::{
-        AR_STOPWORDS, DEFAULT_SET, ISO_AR_STOPWORDS, ISO_SET, StopWordFilter, canonical_word,
+        AR_STOPWORDS, DEFAULT_SET, ISO_AR_STOPWORDS, ISO_SET, LUCENE_AR_STOPWORDS, StopWordFilter,
+        canonical_word,
     };
 
     #[test]
@@ -1236,6 +1333,18 @@ mod tests {
             ISO_AR_STOPWORDS
                 .iter()
                 .all(|word| DEFAULT_SET.contains(word))
+        );
+        assert_eq!(LUCENE_AR_STOPWORDS.len(), 88);
+        assert!(LUCENE_AR_STOPWORDS.iter().all(|word| !word.is_empty()));
+        assert!(
+            LUCENE_AR_STOPWORDS
+                .iter()
+                .all(|word| DEFAULT_SET.contains(word))
+        );
+        assert!(
+            LUCENE_AR_STOPWORDS
+                .iter()
+                .all(|word| canonical_word(word) == *word)
         );
     }
 
