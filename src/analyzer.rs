@@ -248,14 +248,15 @@ impl Tokenizer for ArabicAnalyzer {
 /// are more convenient. It starts from the default
 /// [`ArabicAnalyzerConfig::arabic_search`] preset. Every setter returns the
 /// updated builder, so calls can be chained. Use
-/// [`ArabicAnalyzerBuilder::from_config`] to start from
+/// [`ArabicAnalyzerBuilder::from_config`] or `ArabicAnalyzerBuilder::from`
+/// (the `From<ArabicAnalyzerConfig>` conversion) to start from
 /// [`ArabicAnalyzerConfig::lucene_compatible`],
 /// [`ArabicAnalyzerConfig::minimal`], or a customized config.
 ///
 /// # Example
 ///
 /// ```
-/// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+/// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerBuilder, ArabicAnalyzerConfig};
 ///
 /// let analyzer = ArabicAnalyzer::builder()
 ///     .normalize(true)
@@ -265,6 +266,18 @@ impl Tokenizer for ArabicAnalyzer {
 ///     .with_default_stopwords(true)
 ///     .build();
 /// assert_eq!(analyzer.config(), &ArabicAnalyzerConfig::arabic_search());
+///
+/// let from_config = ArabicAnalyzerBuilder::from_config(ArabicAnalyzerConfig::minimal());
+/// assert_eq!(
+///     from_config.build().config(),
+///     &ArabicAnalyzerConfig::minimal()
+/// );
+///
+/// let from_into: ArabicAnalyzerBuilder = ArabicAnalyzerConfig::lucene_compatible().into();
+/// assert_eq!(
+///     from_into.build().config(),
+///     &ArabicAnalyzerConfig::lucene_compatible()
+/// );
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArabicAnalyzerBuilder {
@@ -278,6 +291,10 @@ impl ArabicAnalyzerBuilder {
     }
 
     /// Creates a builder initialized from `config`.
+    ///
+    /// The same conversion is available through the standard
+    /// `From<ArabicAnalyzerConfig>` implementation (`let builder:
+    /// ArabicAnalyzerBuilder = config.into();`).
     pub fn from_config(config: ArabicAnalyzerConfig) -> Self {
         Self { config }
     }
