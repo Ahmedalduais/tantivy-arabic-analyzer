@@ -4,6 +4,7 @@
 > **تاريخ إنشاء الخطة:** 2026-12-21
 > **الإصدار المستهدف:** v0.1.0
 > **الفرع الرئيسي:** `main`
+> **المستودع:** https://github.com/Ahmedalduais/tantivy-arabic-analyzer
 > **اسم الكرت:** `tantivy-arabic-analyzer` (تم التحقق بتاريخ 2026-12-21 أنه غير محجوز على crates.io؛ و`tantivy-arabic` غير محجوز أيضًا كبديل)
 > **الإصدارات المرجعية وقت وضع الخطة:** `tantivy = 0.27.0`، `tantivy-tokenizer-api = 0.7.0`
 > **حزمة البيانات:** جاهزة ومتحقَّق منها آليًا في `data/` (انظر `data/README.md` و`data/eval/README.md`): 137 كلمة وقف افتراضية، 202 حالة ذهبية، مدونة 40 مستندًا، 25 استعلامًا، SQLite، تراخيص، وسكربتَا بناء وتحقق.
@@ -274,11 +275,11 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 
 ## 8) لوحة التقدم
 
-**الحالة العامة للمشروع:** 🟨 قيد العمل (S0 — كل البوابات المحلية خضراء؛ بانتظار أول تشغيل أخضر لـ CI على GitHub)
+**الحالة العامة للمشروع:** 🟨 قيد العمل (S0 مكتمل 🟩 بتاريخ 2026-12-22 مع CI أخضر على GitHub؛ S1 لم يبدأ بعد بانتظار إجابات المالك)
 
 | # | السبرنت | الهدف في سطر | الحالة | بدأ | انتهى | المخرَج |
 |---|---|---|---|---|---|---|
-| S0 | التهيئة | مستودع يبني وCI أخضر | 🟨 | 2026-12-22 | — | هيكل + CI |
+| S0 | التهيئة | مستودع يبني وCI أخضر | 🟩 | 2026-12-22 | 2026-12-22 | هيكل + CI أخضر |
 | S1 | ArabicTokenizer v0 | تقطيع عربي يحترم الحركات | ⬜ | — | — | مثال تقطيع |
 | S2 | تطبيع: تشكيل وتطويل | إزالة الحركات والتطويل | ⬜ | — | — | جدول قبل/بعد |
 | S3 | تطبيع: توحيد الحروف | أ/إ/آ، ة، ى | ⬜ | — | — | مقارنة Lucene |
@@ -306,13 +307,13 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 ---
 
 ### S0 — تهيئة المشروع والبنية التحتية
-- **الحالة:** 🟨 | **المدة:** 0.5–1 يوم | **ابدأ:** 2026-12-22 | **انتهى:** —
+- **الحالة:** 🟩 | **المدة:** 0.5–1 يوم | **ابدأ:** 2026-12-22 | **انتهى:** 2026-12-22
 - **هدف السبرنت:** مستودع Rust نظيف يبني ويمر الاختبارات وCI أخضر قبل كتابة أي منطق.
 - **المخرَج (Increment):** هيكل المستودع + CI + commit أول + وسم `sprint-0`.
 
 **المهام:**
 - [x] 🟩 إنشاء الكرت: `cargo new --lib tantivy-arabic-analyzer` داخل مجلد المشروع.
-- [x] 🟩 ضبط `Cargo.toml`: `edition = "2024"`، `license = "MIT OR Apache-2.0"`، description، keywords (`arabic`, `tantivy`, `tokenizer`, `search`, `nlp`)، categories (`text-processing`, `search`)، repository.
+- [x] 🟩 ضبط `Cargo.toml`: `edition = "2024"`، `license = "MIT OR Apache-2.0"`، description، keywords (`arabic`, `tantivy`, `tokenizer`, `search`, `nlp`)، categories (`text-processing`, `internationalization` — بدل `search` غير الصالحة في crates.io)، repository.
 - [x] 🟩 إضافة `tantivy-tokenizer-api = "0.7"` كاعتمادية أساسية، و`tantivy = "0.27"` كاعتمادية تطوير (dev-dependency).
 - [x] 🟩 إضافة `rust-toolchain.toml` أو `.rust-version` (MSRV) وفق ما يتطلبه `tantivy 0.27.0`.
 - [x] 🟩 إنشاء `.github/workflows/ci.yml`: `fmt --check`، `clippy --all-targets -- -D warnings`، `cargo test` على stable وMSRV، وخطوة `python -X utf8 data/tools/validate_data.py` للتحقق من حزمة البيانات.
@@ -325,14 +326,14 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 - [x] 🟩 `cargo test` ينجح.
 - [x] 🟩 `cargo fmt --check` نظيف.
 - [x] 🟩 `cargo clippy --all-targets -- -D warnings` نظيف.
-- [ ] ⬜ CI أخضر على GitHub (stable + MSRV).
+- [x] 🟩 CI أخضر على GitHub (stable + MSRV). — التشغيل [51142617945](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51142617945): `Test (stable)` ✓، `Test (1.88.0)` ✓، `Validate data package` ✓.
 - [x] 🟩 `cargo package --list` يعرض الملفات المتوقعة بلا أخطاء.
 - [x] 🟩 `python -X utf8 data/tools/build_data.py` يطبع `ALL VALIDATIONS PASSED`، و`python -X utf8 data/tools/validate_data.py` يطبع `DATA PACKAGE VALID` على النسخة المضمّنة في المستودع.
 
-> **ملاحظة تنفيذ S0 (2026-12-22):** أُنجزت كل المهام والبوابات المحلية: `cargo test` (2/2)، `cargo fmt --check`، `cargo clippy --all-targets -- -D warnings`، `cargo package --list` (45 ملفًا: الحزمة + `data/` كاملة، بلا `agent.md`/`target`/`__pycache__`)، و`build_data.py` ← `ALL VALIDATIONS PASSED` ثم `validate_data.py` ← `DATA PACKAGE VALID`. بوابة **CI الأخضر على GitHub** وحدها ما زالت ⬜ لعدم وجود remote/تخويل GitHub بعد؛ الـ workflow مكتوب ومُتحقق من صياغته YAML محليًا وينتظر أول push على `main` (الـ commit والوسم `sprint-0` موجودان محليًا). لذلك تبقى حالة S0 = 🟨.
-> **قرارات S0:** التهيئة تمت في جذر مجلد المشروع الحالي باسم الحزمة `tantivy-arabic-analyzer` (بدل مجلد فرعي) للحفاظ على `data/` في جذر الكرت. واستُبدلت الفئة `search` (غير موجودة في تصنيفات crates.io) بـ `internationalization` مع إبقاء `search` ككلمة مفتاحية. MSRV = **1.88** وفق `rust-version` في `tantivy 0.27.0`، والـ `rust-toolchain.toml` يثبّت 1.99.1 للتطوير المحلي، والـ CI يعمل على `stable` و`1.88.0` عبر `RUSTUP_TOOLCHAIN`. أُضيف `.gitattributes` يمنع تحويل أسطر ملفات `data/**` حفاظًا على بصمات `manifest.json`. اختُبر `cargo test` بنجاح (2/2) على 1.99.1 و1.92.0؛ أداة 1.88 نفسها لم يكتمل تنزيلها محليًا (تعذّر ذلك)، والاعتماديات مقفولة بـ Cargo بأعلى إصدارات متوافقة مع Rust 1.88 (152 حزمة) وسيتولى CI التحقق على 1.88.0.
+> **ملاحظة تنفيذ S0 (2026-12-22):** أُنجزت كل المهام وبوابة القبول كاملةً: `cargo test` (2/2)، `cargo fmt --check`، `cargo clippy --all-targets -- -D warnings`، `cargo package --list` (45 ملفًا: الحزمة + `data/` كاملة، بلا `agent.md`/`target`/`__pycache__`)، و`build_data.py` ← `ALL VALIDATIONS PASSED` ثم `validate_data.py` ← `DATA PACKAGE VALID`. أُنشئ المستودع العام https://github.com/Ahmedalduais/tantivy-arabic-analyzer ودُفع إليه `main` (commit `49cd75b`) والوسم `sprint-0`، وأول تشغيل لـ CI (run [51142617945](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51142617945)) أخضر بالكامل: `Test (stable)` ✓، `Test (1.88.0)` ✓ (MSRV متحقق فعليًا)، `Validate data package` ✓.
+> **قرارات S0:** التهيئة تمت في جذر مجلد المشروع الحالي باسم الحزمة `tantivy-arabic-analyzer` (بدل مجلد فرعي) للحفاظ على `data/` في جذر الكرت. واستُبدلت الفئة `search` (غير موجودة في تصنيفات crates.io) بـ `internationalization` مع إبقاء `search` ككلمة مفتاحية. MSRV = **1.88** وفق `rust-version` في `tantivy 0.27.0`، والـ `rust-toolchain.toml` يثبّت 1.99.1 للتطوير المحلي، والـ CI يعمل على `stable` و`1.88.0` عبر `RUSTUP_TOOLCHAIN`. أُضيف `.gitattributes` يمنع تحويل أسطر ملفات `data/**` حفاظًا على بصمات `manifest.json`. اختُبر `cargo test` محليًا بنجاح (2/2) على 1.99.1 و1.92.0، أما 1.88.0 فتحقق منه CI على GitHub بنجاح (تعذّر إكمال تنزيل أداته محليًا)؛ والاعتماديات مقفولة بـ Cargo (152 حزمة) بأعلى إصدارات متوافقة مع Rust 1.88.
 
-**عرض السبرنت (Demo):** لقطة من CI الأخضر وهيكل المجلدات.
+**عرض السبرنت (Demo):** [CI الأخضر](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51142617945) + المستودع https://github.com/Ahmedalduais/tantivy-arabic-analyzer + هيكل المجلدات (44 ملفًا متتبعًا).
 **أسئلة التغذية الراجعة:** هل نعتمد اسم الكرت `tantivy-arabic-analyzer`؟ الترخيص MIT/Apache-2.0؟ MSRV مقبول؟
 
 ---
@@ -753,7 +754,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 ### سجل الاسترجاعات (Retro Log)
 | السبرنت | استمر | توقف | ابدأ | تاريخ |
 |---|---|---|---|---|
-| S0 | — | — | — | — |
+| S0 | التحقق الآلي أولًا (حزمة البيانات + البوابات المحلية) | تأجيل إنشاء المستودع والدفع إلى نهاية السبرنت | دفع أول commit مبكرًا إلى GitHub وربط CI الأخضر بالبوابة | 2026-12-22 |
 | S1 | — | — | — | — |
 | S2 | — | — | — | — |
 | S3 | — | — | — | — |
@@ -914,4 +915,4 @@ git merge --no-ff sprint/S<N>-short-name
 6. أنشئ commit ووسم `sprint-<N>`، وسجّل الاسترجاع في القسم 10.
 7. لا تبدأ السبرنت التالي قبل رد المالك على أسئلة التغذية الراجعة (أو موافقته على المتابعة).
 
-**ابدأ من: S0 — تهيئة المشروع والبنية التحتية.**
+**ابدأ من: S1 — ArabicTokenizer v0 (تقطيع يحترم الحركات).** (وفق القاعدة 7 لا يبدأ S1 قبل رد المالك على أسئلة التغذية الراجعة لـ S0 أو موافقته على المتابعة.)
