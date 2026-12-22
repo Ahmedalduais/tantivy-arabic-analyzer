@@ -116,6 +116,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Snowball wrapper) found no `unwrap()`, `expect()`, `panic!`, or unchecked
   slicing in non-test library code, and the crate keeps
   `#![forbid(unsafe_code)]`.
+- Configuration guide and developer experience (S10): a dedicated README
+  section with the full field table for `ArabicAnalyzerConfig` (all seven
+  normalization options, the `normalize` stage switch, and the standalone
+  `NormalizationFilter::default()` contrast), before/after word examples and
+  disable behavior for every option, scenario configurations (general search,
+  Lucene parity, minimal, precision-first, keep stop words), the 8-combination
+  stage matrix on `والكتابُ في المكتبةِ`, and `examples/configuration.rs` which
+  prints the option table plus two differently configured analyzers.
+  `tests/configuration.rs` (13 tests) verifies all eight stage combinations
+  (one test per cell of the matrix), `Default` equals `arabic_search`, `From<ArabicAnalyzerConfig>` conversions to
+  `ArabicAnalyzer` and `ArabicAnalyzerBuilder`, each option disabled both
+  individually on its word and alone against the matching rows of
+  `data/golden/normalization.tsv`, and all 43 golden normalization rows through
+  the analyzer config path. The `ArabicAnalyzerConfig` rustdoc now documents
+  each field's effect and includes an executable doctest covering every option
+  and disable case (mirroring the README tables).
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.

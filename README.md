@@ -10,8 +10,11 @@ tokenizer, normalization, stop words, and stemming.
 > are implemented. Real Tantivy 0.27 indexing and `QueryParser` search are
 > covered by `tests/tantivy_integration.rs` and `examples/search.rs`.
 > Edge-case hardening, the Unicode encoding policy, and `proptest` properties
-> are covered by `tests/edge_cases.rs`. Quality evaluation, benchmarks, and
-> release packaging remain. The crate has not been published to crates.io.
+> are covered by `tests/edge_cases.rs`. The configuration guide (presets, option
+> effects, scenario examples, and the 8-combination stage matrix) is covered by
+> the Configuration section below, the `ArabicAnalyzerConfig` doctest, and
+> `tests/configuration.rs`. Quality evaluation, benchmarks, and release
+> packaging remain. The crate has not been published to crates.io.
 
 ## Usage
 
@@ -44,11 +47,11 @@ seven options enabled (including the `ة → ه` and `ى → ي` mappings, match
 data-package reference configuration), the embedded 442-word stop list, and the
 light stemmer. Two more presets are available:
 
-| Preset | Normalization | Stop words | Stemming |
-|---|---|---|---|
-| `ArabicAnalyzer::arabic_search()` / `default()` | all seven options | 442 default words | light |
-| `ArabicAnalyzer::lucene_compatible()` | all seven options | 88 normalized Lucene words | light |
-| `ArabicAnalyzer::minimal()` | disabled (no NFC either) | disabled | disabled |
+| Preset | Config constructor | Normalization | Stop words | Stemming |
+|---|---|---|---|---|
+| `ArabicAnalyzer::arabic_search()` / `default()` | `ArabicAnalyzerConfig::arabic_search()` / `default()` | all seven options | 442 default words | light |
+| `ArabicAnalyzer::lucene_compatible()` | `ArabicAnalyzerConfig::lucene_compatible()` | all seven options | 88 normalized Lucene words | light |
+| `ArabicAnalyzer::minimal()` | `ArabicAnalyzerConfig::minimal()` | disabled (no NFC either) | disabled | disabled |
 
 Build from a config or customize with the optional builder:
 
@@ -89,6 +92,101 @@ preset:
 
 ```bash
 cargo run --example basic
+```
+
+### Configuration and presets
+
+`ArabicAnalyzerConfig` is the primary configuration interface: a public struct
+with documented fields, a documented `Default` equal to
+`ArabicAnalyzerConfig::arabic_search()`, three presets, and standard
+conversions (`ArabicAnalyzer::new(config)`, `ArabicAnalyzer::from(config)`,
+`ArabicAnalyzerBuilder::from(config)`). The normalization stage has a master
+switch, `normalize`, plus seven independent option flags. The `arabic_search`
+and `lucene_compatible` presets enable all seven, including the two
+meaning-sensitive mappings `ة → ه` and `ى → ي` (matching the data-package
+reference configuration). The standalone `NormalizationFilter::default()`
+keeps those two mappings off; see [Tokenizer](#tokenizer).
+
+| Field | `arabic_search` / `default()` | `NormalizationFilter::default()` | Effect | Example (enabled → disabled) |
+|---|---|---|---|---|
+| `normalize` (stage switch) | `true` | — (filter always runs) | Runs NFC and the seven options; `false` skips the whole normalization stage | `أحمد` → `احمد`; disabled keeps `أحمد` |
+| `strip_diacritics` | `true` | `true` | Removes `U+064B`–`U+0652` and the superscript alef `U+0670` | `كِتَاب` → `كتاب`; disabled keeps `كِتَاب` (also `هَٰذَا` → `هذا` / `هَٰذَا`) |
+| `strip_tatweel` | `true` | `true` | Removes tatweel `U+0640` | `كـــتاب` → `كتاب`; disabled keeps `كـــتاب` |
+| `normalize_alef` | `true` | `true` | Maps `آ`, `أ`, `إ`, `ٱ` to `ا` | `أحمد` → `احمد`; disabled keeps `أحمد` |
+| `normalize_ta_marbuta` | `true` | `false` | Maps `ة` to `ه` | `مكتبة` → `مكتبه`; disabled keeps `مكتبة` |
+| `normalize_alef_maksura` | `true` | `false` | Maps `ى` to `ي` | `مصطفى` → `مصطفي`; disabled keeps `مصطفى` |
+| `lowercase_latin` | `true` | `true` | Lowercases ASCII Latin `A`–`Z` | `Hello` → `hello`; disabled keeps `Hello` |
+| `normalize_digits` | `true` | `true` | Folds Arabic-Indic `٠`–`٩` and Extended Arabic-Indic `۰`–`۹` digits to ASCII `0`–`9` | `١٢٣` / `۱۲۳` → `123`; disabled keeps `١٢٣` / `۱۲۳` |
+
+`lowercase_latin` and `normalize_digits` are documented project extensions:
+Lucene's `ArabicNormalizer` leaves Latin case and Arabic-Indic digits
+unchanged (see [Comparison with Lucene's `ArabicNormalizer`](#comparison-with-lucenes-arabinnormalizer)).
+The stop-word stage is configured through the `stopwords` field
+(`StopWordFilter`), and stemming through `stemmer` (`None` disables stemming).
+
+The options above are mirrored by the doctest on `ArabicAnalyzerConfig` and by
+`tests/configuration.rs`. That test also runs all 43 rows of
+`data/golden/normalization.tsv` through the analyzer config and verifies each
+of the seven options disabled individually. Scenario examples:
+
+| Scenario | Configuration |
+|---|---|
+| General Arabic search (default balance of recall and precision) | `ArabicAnalyzerConfig::default()` (`arabic_search`) |
+| Lucene parity / Lucene-sized stop list | `ArabicAnalyzerConfig::lucene_compatible()` |
+| Raw tokenization only (no NFC or filtering) | `ArabicAnalyzerConfig::minimal()` |
+| Precision-first: keep `ة` and `ى`, no stemming | `ArabicAnalyzerConfig { normalize_ta_marbuta: false, normalize_alef_maksura: false, stemmer: None, ..ArabicAnalyzerConfig::default() }` |
+| Keep stop words while retaining normalization and stemming | `ArabicAnalyzerConfig { stopwords: StopWordFilter::empty().with_enabled(false), ..ArabicAnalyzerConfig::default() }` |
+
+```rust
+use tantivy_arabic_analyzer::{
+    ArabicAnalyzer, ArabicAnalyzerBuilder, ArabicAnalyzerConfig, StemmerKind,
+};
+
+// Precision-first configuration written directly on the public fields.
+let mut precision = ArabicAnalyzerConfig::default();
+precision.normalize_ta_marbuta = false;
+precision.normalize_alef_maksura = false;
+precision.stemmer = None;
+let mut precision_analyzer = ArabicAnalyzer::new(precision);
+// "المكتبة مصطفى" -> ["المكتبة", "مصطفى"] (normalization only; ة and ى kept).
+
+// The builder can start from a preset or any custom config via From.
+let builder: ArabicAnalyzerBuilder = ArabicAnalyzerConfig::lucene_compatible().into();
+let mut lucene_analyzer = builder.build();
+
+// Or use the optional chainable setters.
+let mut custom = ArabicAnalyzer::builder()
+    .normalize_ta_marbuta(false)
+    .normalize_alef_maksura(false)
+    .with_stemmer(StemmerKind::Light)
+    .build();
+```
+
+#### Stage-combination matrix
+
+All eight combinations of the normalization, stop-word, and stemming stages
+are tested on `"والكتابُ في المكتبةِ"`:
+
+| `normalize` | stop words | stemmer | Output tokens |
+|---|---|---|---|
+| off | off | off | `والكتابُ` \| `في` \| `المكتبةِ` |
+| off | off | light | `كتابُ` \| `في` \| `مكتبةِ` |
+| off | on | off | `والكتابُ` \| `المكتبةِ` |
+| off | on | light | `كتابُ` \| `مكتبةِ` |
+| on | off | off | `والكتاب` \| `في` \| `المكتبه` |
+| on | off | light | `كتاب` \| `في` \| `مكتب` |
+| on | on | off | `والكتاب` \| `المكتبه` |
+| on | on | light | `كتاب` \| `مكتب` |
+
+`في` is a stop word and is removed whenever the stop-word stage is on (even
+with `normalize=false`, because its raw text matches the list literally). The
+`minimal` preset equals the first row (all three stages off).
+
+Run the configuration example to print the option table and two differently
+configured analyzers (default general search and precision-first):
+
+```bash
+cargo run --example configuration
 ```
 
 ### Searching with Tantivy
@@ -476,6 +574,7 @@ compare light and Snowball stemming, or run the full analyzer demo:
 
 ```bash
 cargo run --example basic
+cargo run --example configuration
 cargo run --example search
 cargo run --example compare_simple_tokenizer
 cargo run --example normalize_demo
@@ -487,24 +586,26 @@ cargo run --example snowball_demo --features snowball
 
 ## Planned scope (v0.1.0)
 
-- Configuration guide, quality evaluation on the bundled corpus, benchmarks,
-  and final documentation/CI packaging for 0.1.0.
+- Quality evaluation on the bundled corpus, benchmarks, and final
+  documentation/CI packaging for 0.1.0.
 
 ## Repository layout
 
 - `src/` — Rust crate (`analyzer.rs`, `config.rs`, `tokenizer.rs`,
   `normalize.rs`, `stopwords.rs`, and `stemmer/` available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
-- `examples/` — runnable examples (analyzer demo, Tantivy search over the
-  evaluation corpus, tokenizer comparison, normalization demo, Lucene
-  normalization comparison, stop-word demo, light-stemming demo, and the
-  optional Snowball comparison demo).
+- `examples/` — runnable examples (analyzer demo, configuration/option-effects
+  demo with two configured analyzers, Tantivy search over the evaluation
+  corpus, tokenizer comparison, normalization demo, Lucene normalization
+  comparison, stop-word demo, light-stemming demo, and the optional Snowball
+  comparison demo).
 - `tests/` — integration tests, including golden tokenizer, normalization,
   stopping, and stemming vectors, the assembled analyzer chain across all
-  presets (`analyzer_chain.rs`), real Tantivy indexing and `QueryParser`
-  search (`tantivy_integration.rs`), edge-case hardening and `proptest`
-  properties (`edge_cases.rs`), and Snowball tests behind the `snowball`
-  feature.
+  presets (`analyzer_chain.rs`), the configuration matrix, option effects, and
+  golden rows through `ArabicAnalyzerConfig` (`configuration.rs`), real Tantivy
+  indexing and `QueryParser` search (`tantivy_integration.rs`), edge-case
+  hardening and `proptest` properties (`edge_cases.rs`), and Snowball tests
+  behind the `snowball` feature.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
   licenses, and build/validation scripts. See [`data/README.md`](data/README.md).

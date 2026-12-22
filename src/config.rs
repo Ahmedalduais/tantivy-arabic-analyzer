@@ -51,29 +51,184 @@ use crate::stopwords::{LUCENE_AR_STOPWORDS, StopWordFilter};
 /// [`ArabicAnalyzer::new`](crate::ArabicAnalyzer::new); the optional
 /// [`ArabicAnalyzerBuilder`](crate::ArabicAnalyzerBuilder) can also be started
 /// from a config with
-/// [`ArabicAnalyzerBuilder::from_config`](crate::ArabicAnalyzerBuilder::from_config).
+/// [`ArabicAnalyzerBuilder::from_config`](crate::ArabicAnalyzerBuilder::from_config)
+/// or `ArabicAnalyzerBuilder::from(config)`.
+///
+/// # Option effects
+///
+/// Each of the seven normalization options can be disabled individually.
+/// These examples isolate the normalization stage by disabling stop words and
+/// stemming; the default `arabic_search` preset has all seven options enabled.
+///
+/// ```
+/// use tantivy_arabic_analyzer::{
+///     ArabicAnalyzer, ArabicAnalyzerBuilder, ArabicAnalyzerConfig, StopWordFilter,
+/// };
+/// use tantivy_tokenizer_api::TokenStream;
+///
+/// fn tokens(config: ArabicAnalyzerConfig, input: &str) -> Vec<String> {
+///     let mut analyzer = ArabicAnalyzer::new(config);
+///     let mut stream = analyzer.token_stream(input);
+///     let mut out = Vec::new();
+///     while let Some(token) = stream.next() {
+///         out.push(token.text.clone());
+///     }
+///     out
+/// }
+///
+/// // Reference normalization (all seven options on), without stop words or
+/// // stemming so each option's effect is visible on its own.
+/// let base = || ArabicAnalyzerConfig {
+///     stopwords: StopWordFilter::empty().with_enabled(false),
+///     stemmer: None,
+///     ..ArabicAnalyzerConfig::default()
+/// };
+///
+/// // The default arabic_search preset runs the full pipeline.
+/// assert_eq!(
+///     tokens(ArabicAnalyzerConfig::default(), "والكتابُ في المكتبةِ"),
+///     ["كتاب", "مكتب"]
+/// );
+///
+/// // normalize=false skips NFC and all seven options.
+/// let mut no_normalization = base();
+/// no_normalization.normalize = false;
+/// assert_eq!(tokens(no_normalization, "أحمد"), ["أحمد"]);
+///
+/// // strip_diacritics: كِتَاب → كتاب, هَٰذَا → هذا.
+/// assert_eq!(tokens(base(), "كِتَاب هَٰذَا"), ["كتاب", "هذا"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             strip_diacritics: false,
+///             ..base()
+///         },
+///         "كِتَاب هَٰذَا"
+///     ),
+///     ["كِتَاب", "هَٰذَا"]
+/// );
+///
+/// // strip_tatweel: كـــتاب → كتاب.
+/// assert_eq!(tokens(base(), "كـــتاب"), ["كتاب"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             strip_tatweel: false,
+///             ..base()
+///         },
+///         "كـــتاب"
+///     ),
+///     ["كـــتاب"]
+/// );
+///
+/// // normalize_alef: آ/أ/إ/ٱ → ا.
+/// assert_eq!(tokens(base(), "أحمد"), ["احمد"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             normalize_alef: false,
+///             ..base()
+///         },
+///         "أحمد"
+///     ),
+///     ["أحمد"]
+/// );
+///
+/// // normalize_ta_marbuta: ة → ه.
+/// assert_eq!(tokens(base(), "مكتبة"), ["مكتبه"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             normalize_ta_marbuta: false,
+///             ..base()
+///         },
+///         "مكتبة"
+///     ),
+///     ["مكتبة"]
+/// );
+///
+/// // normalize_alef_maksura: ى → ي.
+/// assert_eq!(tokens(base(), "مصطفى"), ["مصطفي"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             normalize_alef_maksura: false,
+///             ..base()
+///         },
+///         "مصطفى"
+///     ),
+///     ["مصطفى"]
+/// );
+///
+/// // lowercase_latin: ASCII A–Z → a–z.
+/// assert_eq!(tokens(base(), "Hello"), ["hello"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             lowercase_latin: false,
+///             ..base()
+///         },
+///         "Hello"
+///     ),
+///     ["Hello"]
+/// );
+///
+/// // normalize_digits: ٠–٩ and ۰–۹ → 0–9.
+/// assert_eq!(tokens(base(), "١٢٣ ۱۲۳"), ["123", "123"]);
+/// assert_eq!(
+///     tokens(
+///         ArabicAnalyzerConfig {
+///             normalize_digits: false,
+///             ..base()
+///         },
+///         "١٢٣ ۱۲۳"
+///     ),
+///     ["١٢٣", "۱۲۳"]
+/// );
+///
+/// // The builder can also start from any config via From<ArabicAnalyzerConfig>.
+/// let builder: ArabicAnalyzerBuilder = ArabicAnalyzerConfig::lucene_compatible().into();
+/// assert_eq!(
+///     builder.build().config(),
+///     &ArabicAnalyzerConfig::lucene_compatible()
+/// );
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArabicAnalyzerConfig {
     /// Whether the normalization stage runs at all.
     ///
     /// When `false`, the analyzer skips [`NormalizationFilter`] completely,
-    /// so NFC recomposition and all seven mappings are not applied.
+    /// so NFC recomposition and all seven mappings are not applied: `أحمد`
+    /// stays `أحمد` instead of becoming `احمد`. The seven option flags below
+    /// are ignored in that case.
     ///
     /// [`NormalizationFilter`]: crate::NormalizationFilter
     pub normalize: bool,
     /// Removes Arabic diacritics (`U+064B`–`U+0652`) and the superscript
     /// alef (`U+0670`). Used only when [`Self::normalize`] is `true`.
+    ///
+    /// Effect: `كِتَاب` → `كتاب` and `هَٰذَا` → `هذا`. Disabling it keeps
+    /// `كِتَاب` and `هَٰذَا` (with NFC still applied).
     pub strip_diacritics: bool,
     /// Removes tatweel (`U+0640`). Used only when [`Self::normalize`] is
     /// `true`.
+    ///
+    /// Effect: `كـــتاب` → `كتاب`. Disabling it keeps `كـــتاب`.
     pub strip_tatweel: bool,
     /// Maps `آ`, `أ`, `إ`, and `ٱ` to plain alef `ا`. Used only when
     /// [`Self::normalize`] is `true`.
+    ///
+    /// Effect: `أحمد` → `احمد` (also `آدم` → `ادم`, `إبراهيم` → `ابراهيم`,
+    /// `ٱلكتاب` → `الكتاب`). Disabling it keeps `أحمد` after the other steps.
     pub normalize_alef: bool,
     /// Maps ta marbuta `ة` to `ه`. Enabled in the `arabic_search` and
     /// `lucene_compatible` presets to match the data-package reference
     /// configuration; standalone [`NormalizationFilter::default`] leaves it
     /// off. Used only when [`Self::normalize`] is `true`.
+    ///
+    /// Effect: `مكتبة` → `مكتبه`. Disabling it keeps `مكتبة`. Note that the
+    /// light stemmer still has `ة` in its suffix table, so `المكتبة` stems to
+    /// `مكتب` either way.
     ///
     /// [`NormalizationFilter::default`]: crate::NormalizationFilter::default
     pub normalize_ta_marbuta: bool,
@@ -82,13 +237,23 @@ pub struct ArabicAnalyzerConfig {
     /// configuration; standalone [`NormalizationFilter::default`] leaves it
     /// off. Used only when [`Self::normalize`] is `true`.
     ///
+    /// Effect: `مصطفى` → `مصطفي`. Disabling it keeps `مصطفى`.
+    ///
     /// [`NormalizationFilter::default`]: crate::NormalizationFilter::default
     pub normalize_alef_maksura: bool,
     /// Lowercases ASCII Latin `A`–`Z`. Used only when [`Self::normalize`] is
     /// `true`.
+    ///
+    /// Effect: `Hello` → `hello` and `RUST` → `rust`. Disabling it keeps
+    /// `Hello` and `RUST`. Lucene's `ArabicNormalizer` leaves Latin case
+    /// unchanged; lowercasing is a documented project extension.
     pub lowercase_latin: bool,
     /// Folds Arabic-Indic and Extended Arabic-Indic digits to ASCII `0`–`9`.
     /// Used only when [`Self::normalize`] is `true`.
+    ///
+    /// Effect: `١٢٣` → `123` and `۱۲۳` → `123`. Disabling it keeps `١٢٣`
+    /// and `۱۲۳`. Lucene's `ArabicNormalizer` leaves Arabic-Indic digits
+    /// unchanged; digit folding is a documented project extension.
     pub normalize_digits: bool,
     /// Stop-word filter configuration.
     ///
@@ -96,13 +261,16 @@ pub struct ArabicAnalyzerConfig {
     /// `true`; when disabled, tokens pass through unchanged. The
     /// `arabic_search` preset uses [`StopWordFilter::default`] (442 words),
     /// `lucene_compatible` uses the 88-word [`LUCENE_AR_STOPWORDS`] list, and
-    /// `minimal` disables the filter.
+    /// `minimal` disables the filter. For example, with `arabic_search`,
+    /// `في` is removed from `والكتابُ في المكتبةِ`.
     pub stopwords: StopWordFilter,
     /// Stemming algorithm, or `None` to leave tokens unstemmed.
     ///
     /// [`StemmerKind::Light`] is used by `arabic_search` and
-    /// `lucene_compatible`. With the optional `snowball` feature,
-    /// `StemmerKind::Snowball` can be selected as well.
+    /// `lucene_compatible`; it turns `المدرسون` into `مدرس` and `والكتاب`
+    /// into `كتاب`. With the optional `snowball` feature,
+    /// `StemmerKind::Snowball` can be selected as well. `None` disables the
+    /// stemming stage.
     pub stemmer: Option<StemmerKind>,
 }
 
