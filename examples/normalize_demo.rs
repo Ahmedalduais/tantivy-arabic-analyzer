@@ -62,7 +62,8 @@ fn main() {
     println!("{}", "-".repeat(64));
     for (index, word) in WORDS.iter().enumerate() {
         let tokens = normalize_word(&mut analyzer, word);
-        println!("{:<4} {:<20} {}", index + 1, word, render(&tokens));
+        let rendered = render(&tokens);
+        println!("{:<4} {word:<20} {rendered}", index + 1);
     }
 
     println!("\nDisabling one option at a time\n");
@@ -110,6 +111,7 @@ fn main() {
             .filter(filter)
             .build();
         let tokens = normalize_word(&mut analyzer, word);
-        println!("{:<22} {:<16} {}", option, word, render(&tokens));
+        let rendered = render(&tokens);
+        println!("{option:<22} {word:<16} {rendered}");
     }
 }
