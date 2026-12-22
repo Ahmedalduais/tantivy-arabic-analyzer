@@ -132,6 +132,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the analyzer config path. The `ArabicAnalyzerConfig` rustdoc now documents
   each field's effect and includes an executable doctest covering every option
   and disable case (mirroring the README tables).
+- Quality evaluation (S11): `tests/evaluation.rs` implements the protocol in
+  `data/eval/README.md` with two temporary Tantivy 0.27 indexes over all 40
+  corpus documents (`title + " " + body` in one `content` field), 25 queries
+  through `QueryParser` and BM25 top-5, and mean `Recall@5` over the 23
+  positive queries against `data/eval/qrels.tsv`. `arabic_search`
+  (`ArabicAnalyzerConfig::default()`) scores **Recall@5 = 1.0000** (23/23
+  queries perfect; gate ≥ 0.90), while Tantivy's `default` tokenizer
+  (`SimpleTokenizer` on raw text) scores **0.0000** (0/23; gate < 0.50). The
+  suite also verifies `q24` (stop-word-only query analyzes to zero tokens and
+  returns zero hits), `q25` (negative query returns zero hits), and the
+  corpus/query/qrels shape (40 documents in 12 categories, 25 queries: 23
+  positive + 2 negative, 25 qrels). `data/eval/report.md` records the
+  per-query table, the feature-based explanation of all 23 baseline failures,
+  and the distinction between the actual measured baseline (0.0000) and the
+  builder's upper-bound estimate (0.000). The report is tracked by the data
+  package manifest (`build_data.py` + `validate_data.py` still pass).
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.

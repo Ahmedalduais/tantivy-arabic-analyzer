@@ -1,7 +1,7 @@
 {
   "name": "tantivy-arabic-analyzer-data",
   "version": "1.0.0",
-  "generated_at": "2026-12-22T21:07:56Z",
+  "generated_at": "2026-12-22T23:48:35Z",
   "builder": "data/tools/build_data.py",
   "retrieved": "2026-12-21",
   "sources": [
@@ -162,6 +162,11 @@
       "path": "data/eval/queries.tsv",
       "bytes": 2379,
       "sha256": "5d88fc207856bac9606cb755907ab6ce45444843da0333f45cf0b166e6ef6415"
+    },
+    {
+      "path": "data/eval/report.md",
+      "bytes": 9978,
+      "sha256": "d9995d1e3e446a7924cc940c36d8afc9ea4c273dcbf288d70815e87ba088c671"
     },
     {
       "path": "data/golden/analyzer.tsv",
