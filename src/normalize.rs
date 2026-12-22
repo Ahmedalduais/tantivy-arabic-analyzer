@@ -4,32 +4,68 @@
 //! leaving `offset_from`, `offset_to`, `position`, and `position_length`
 //! untouched, so offsets keep pointing into the original text.
 //!
-//! This stage removes Arabic diacritics, the superscript alef, and tatweel.
-//! Letter unifications (alef, ta marbuta, alef maksura, digits, Latin case)
-//! and NFC recomposition are added in the next stage.
+//! Every token goes through NFC recomposition first, then configurable
+//! removal of diacritics and tatweel, then configurable equivalences for
+//! alef forms, ta marbuta, alef maksura, Latin case, and digits.
 
 use std::mem;
 
 use tantivy_tokenizer_api::{Token, TokenFilter, TokenStream, Tokenizer};
+use unicode_normalization::UnicodeNormalization;
 
 /// Tatweel (Arabic letter elongation), `U+0640`.
 const TATWEEL: char = '\u{0640}';
+/// Plain alef, `U+0627`.
+const ALEF: char = '\u{0627}';
+/// Alef with madda above, `U+0622`.
+const ALEF_WITH_MADDA: char = '\u{0622}';
+/// Alef with hamza above, `U+0623`.
+const ALEF_WITH_HAMZA_ABOVE: char = '\u{0623}';
+/// Alef with hamza below, `U+0625`.
+const ALEF_WITH_HAMZA_BELOW: char = '\u{0625}';
+/// Alef wasla, `U+0671`.
+const ALEF_WASLA: char = '\u{0671}';
+/// Alef maksura, `U+0649`.
+const ALEF_MAKSURA: char = '\u{0649}';
+/// Yeh, `U+064A`.
+const YEH: char = '\u{064A}';
+/// Teh marbuta, `U+0629`.
+const TEH_MARBUTA: char = '\u{0629}';
+/// Heh, `U+0647`.
+const HEH: char = '\u{0647}';
 
-/// Filter that removes Arabic diacritics and tatweel from each token.
+/// Filter that normalizes each token: NFC recomposition, optional removal of
+/// diacritics and tatweel, and optional letter equivalences.
 ///
-/// By default both steps are enabled:
+/// The pipeline runs in this order on every token:
 ///
-/// - **Diacritics** (`strip_diacritics`): removes the harakat `U+064B`–`U+0652`
-///   (fathatan through sukun) and the superscript alef `U+0670`. The marks
-///   `U+0653`–`U+065F` are kept so that the later NFC step can recompose
-///   decomposed hamza and madda forms.
-/// - **Tatweel** (`strip_tatweel`): removes `U+0640`.
+/// 1. **NFC recomposition** (always on): decomposed hamza and madda forms such
+///    as `ا` + `U+0654` become precomposed letters (`أ`) before any removal or
+///    mapping.
+/// 2. **Diacritics** (`strip_diacritics`, default `true`): removes the harakat
+///    `U+064B`–`U+0652` (fathatan through sukun) and the superscript alef
+///    `U+0670`. Other marks (`U+0653`–`U+065F`) that NFC could not recompose
+///    are kept.
+/// 3. **Tatweel** (`strip_tatweel`, default `true`): removes `U+0640`.
+/// 4. **Alef** (`normalize_alef`, default `true`): maps `آ`, `أ`, `إ`, and
+///    `ٱ` to plain alef `ا`.
+/// 5. **Ta marbuta** (`normalize_ta_marbuta`, default `true`): maps `ة` to `ه`.
+/// 6. **Alef maksura** (`normalize_alef_maksura`, default `true`): maps `ى`
+///    to `ي`.
+/// 7. **Latin case** (`lowercase_latin`, default `true`): maps ASCII `A`–`Z`
+///    to `a`–`z`.
+/// 8. **Digits** (`normalize_digits`, default `true`): maps Arabic-Indic
+///    `٠`–`٩` (`U+0660`–`U+0669`) and Extended Arabic-Indic `۰`–`۹`
+///    (`U+06F0`–`U+06F9`) to ASCII `0`–`9`.
+///
+/// Hamza carriers `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`) are
+/// intentionally left unchanged, matching Lucene's `ArabicNormalizer`.
 ///
 /// Offsets, `position`, and `position_length` are never modified by this
-/// filter. When a token becomes empty after removal (for example `"ـ"` or
-/// `"َُِ"`), it is dropped from the stream; positions of the surviving tokens
-/// are not renumbered, so they stay aligned with the original token stream
-/// (the same convention Tantivy's `StopWordFilter` follows).
+/// filter. When a token becomes empty after normalization (for example
+/// `"ـ"` or `"َُِ"`), it is dropped from the stream; positions of the
+/// surviving tokens are not renumbered, so they stay aligned with the original
+/// token stream (the same convention Tantivy's `StopWordFilter` follows).
 ///
 /// # Example
 ///
@@ -41,17 +77,22 @@ const TATWEEL: char = '\u{0640}';
 /// let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
 ///     .filter(NormalizationFilter::default())
 ///     .build();
-/// let mut stream = analyzer.token_stream("الكتابُ في المكتبةِ");
+/// let mut stream = analyzer.token_stream("الْأَسْئِلَةُ في المَكْتَبَةِ");
 /// let mut tokens = Vec::new();
 /// while let Some(token) = stream.next() {
 ///     tokens.push(token.text.clone());
 /// }
-/// assert_eq!(tokens, ["الكتاب", "في", "المكتبة"]);
+/// assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NormalizationFilter {
     strip_diacritics: bool,
     strip_tatweel: bool,
+    normalize_alef: bool,
+    normalize_ta_marbuta: bool,
+    normalize_alef_maksura: bool,
+    lowercase_latin: bool,
+    normalize_digits: bool,
 }
 
 impl Default for NormalizationFilter {
@@ -59,6 +100,11 @@ impl Default for NormalizationFilter {
         Self {
             strip_diacritics: true,
             strip_tatweel: true,
+            normalize_alef: true,
+            normalize_ta_marbuta: true,
+            normalize_alef_maksura: true,
+            lowercase_latin: true,
+            normalize_digits: true,
         }
     }
 }
@@ -84,6 +130,38 @@ impl NormalizationFilter {
         self
     }
 
+    /// Enables or disables mapping of `آ`, `أ`, `إ`, and `ٱ` to plain alef `ا`.
+    pub fn normalize_alef(mut self, enabled: bool) -> Self {
+        self.normalize_alef = enabled;
+        self
+    }
+
+    /// Enables or disables mapping of ta marbuta `ة` to `ه`.
+    pub fn normalize_ta_marbuta(mut self, enabled: bool) -> Self {
+        self.normalize_ta_marbuta = enabled;
+        self
+    }
+
+    /// Enables or disables mapping of alef maksura `ى` to `ي`.
+    pub fn normalize_alef_maksura(mut self, enabled: bool) -> Self {
+        self.normalize_alef_maksura = enabled;
+        self
+    }
+
+    /// Enables or disables lowercasing of ASCII Latin letters `A`–`Z`.
+    pub fn lowercase_latin(mut self, enabled: bool) -> Self {
+        self.lowercase_latin = enabled;
+        self
+    }
+
+    /// Enables or disables folding of Arabic-Indic (`٠`–`٩`, `U+0660`–`U+0669`)
+    /// and Extended Arabic-Indic (`۰`–`۹`, `U+06F0`–`U+06F9`) digits to ASCII
+    /// `0`–`9`.
+    pub fn normalize_digits(mut self, enabled: bool) -> Self {
+        self.normalize_digits = enabled;
+        self
+    }
+
     /// Returns `true` when diacritics removal is enabled.
     pub fn strips_diacritics(&self) -> bool {
         self.strip_diacritics
@@ -92,6 +170,31 @@ impl NormalizationFilter {
     /// Returns `true` when tatweel removal is enabled.
     pub fn strips_tatweel(&self) -> bool {
         self.strip_tatweel
+    }
+
+    /// Returns `true` when alef unification is enabled.
+    pub fn normalizes_alef(&self) -> bool {
+        self.normalize_alef
+    }
+
+    /// Returns `true` when ta marbuta unification is enabled.
+    pub fn normalizes_ta_marbuta(&self) -> bool {
+        self.normalize_ta_marbuta
+    }
+
+    /// Returns `true` when alef maksura unification is enabled.
+    pub fn normalizes_alef_maksura(&self) -> bool {
+        self.normalize_alef_maksura
+    }
+
+    /// Returns `true` when Latin lowercasing is enabled.
+    pub fn lowercases_latin(&self) -> bool {
+        self.lowercase_latin
+    }
+
+    /// Returns `true` when digit folding is enabled.
+    pub fn normalizes_digits(&self) -> bool {
+        self.normalize_digits
     }
 }
 
@@ -165,27 +268,62 @@ fn is_stripped_diacritic(c: char) -> bool {
     matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}')
 }
 
+/// Maps one code point according to the enabled letter equivalences.
+fn map_char(c: char, filter: &NormalizationFilter) -> char {
+    if filter.normalize_alef
+        && matches!(
+            c,
+            ALEF_WITH_MADDA | ALEF_WITH_HAMZA_ABOVE | ALEF_WITH_HAMZA_BELOW | ALEF_WASLA
+        )
+    {
+        ALEF
+    } else if filter.normalize_alef_maksura && c == ALEF_MAKSURA {
+        YEH
+    } else if filter.normalize_ta_marbuta && c == TEH_MARBUTA {
+        HEH
+    } else if filter.lowercase_latin && c.is_ascii_uppercase() {
+        c.to_ascii_lowercase()
+    } else if filter.normalize_digits {
+        fold_digit(c)
+    } else {
+        c
+    }
+}
+
+/// Folds Arabic-Indic and Extended Arabic-Indic digits to ASCII `0`–`9`.
+fn fold_digit(c: char) -> char {
+    let code = c as u32;
+    let ascii = if (0x0660..=0x0669).contains(&code) {
+        code - 0x0660 + u32::from(b'0')
+    } else if (0x06F0..=0x06F9).contains(&code) {
+        code - 0x06F0 + u32::from(b'0')
+    } else {
+        return c;
+    };
+    char::from_u32(ascii).unwrap_or(c)
+}
+
 /// Writes the normalized form of `input` into `out`, replacing any previous
 /// content of `out`.
 fn normalize_into(input: &str, filter: &NormalizationFilter, out: &mut String) {
     out.clear();
-    if !filter.strip_diacritics && !filter.strip_tatweel {
-        out.push_str(input);
-        return;
-    }
     out.reserve(input.len());
-    for c in input.chars() {
-        let strip = (filter.strip_diacritics && is_stripped_diacritic(c))
-            || (filter.strip_tatweel && c == TATWEEL);
-        if !strip {
-            out.push(c);
+    // NFC runs first and unconditionally: decomposed forms such as
+    // alef + U+0654 become precomposed letters before removal or mapping.
+    for c in input.nfc() {
+        if filter.strip_diacritics && is_stripped_diacritic(c) {
+            continue;
         }
+        if filter.strip_tatweel && c == TATWEEL {
+            continue;
+        }
+        out.push(map_char(c, filter));
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{NormalizationFilter, is_stripped_diacritic};
+    use super::{NormalizationFilter, fold_digit, is_stripped_diacritic, map_char, normalize_into};
 
     #[test]
     fn stripped_diacritic_boundaries() {
@@ -198,7 +336,8 @@ mod tests {
         }
         assert!(is_stripped_diacritic('\u{0670}'));
 
-        // U+0653..=U+065F stay in the token until NFC recomposes them later.
+        // U+0653..=U+065F are not removed as diacritics; NFC recomposes them
+        // where possible, and any remainder stays in the token.
         for code in 0x0653..=0x065F {
             let c = char::from_u32(code).expect("valid Arabic mark code point");
             assert!(
@@ -217,14 +356,114 @@ mod tests {
     }
 
     #[test]
-    fn default_filter_enables_both_steps() {
+    fn default_filter_enables_every_step() {
         let filter = NormalizationFilter::default();
         assert_eq!(filter, NormalizationFilter::new());
         assert!(filter.strips_diacritics());
         assert!(filter.strips_tatweel());
-        assert!(!filter.clone().strip_diacritics(false).strips_diacritics());
-        assert!(filter.clone().strip_diacritics(false).strips_tatweel());
-        assert!(filter.clone().strip_tatweel(false).strips_diacritics());
-        assert!(!filter.strip_tatweel(false).strips_tatweel());
+        assert!(filter.normalizes_alef());
+        assert!(filter.normalizes_ta_marbuta());
+        assert!(filter.normalizes_alef_maksura());
+        assert!(filter.lowercases_latin());
+        assert!(filter.normalizes_digits());
+
+        let all_on = NormalizationFilter::default();
+        let disabled = [
+            all_on.clone().strip_diacritics(false),
+            all_on.clone().strip_tatweel(false),
+            all_on.clone().normalize_alef(false),
+            all_on.clone().normalize_ta_marbuta(false),
+            all_on.clone().normalize_alef_maksura(false),
+            all_on.clone().lowercase_latin(false),
+            all_on.normalize_digits(false),
+        ];
+        let getters: [fn(&NormalizationFilter) -> bool; 7] = [
+            NormalizationFilter::strips_diacritics,
+            NormalizationFilter::strips_tatweel,
+            NormalizationFilter::normalizes_alef,
+            NormalizationFilter::normalizes_ta_marbuta,
+            NormalizationFilter::normalizes_alef_maksura,
+            NormalizationFilter::lowercases_latin,
+            NormalizationFilter::normalizes_digits,
+        ];
+        for (index, disabled_filter) in disabled.iter().enumerate() {
+            assert_eq!(enabled_count(disabled_filter), 6);
+            for (other, getter) in getters.iter().enumerate() {
+                assert_eq!(
+                    getter(disabled_filter),
+                    other != index,
+                    "step {index} toggled, getter {other}"
+                );
+            }
+        }
+    }
+
+    fn enabled_count(filter: &NormalizationFilter) -> usize {
+        [
+            filter.strips_diacritics(),
+            filter.strips_tatweel(),
+            filter.normalizes_alef(),
+            filter.normalizes_ta_marbuta(),
+            filter.normalizes_alef_maksura(),
+            filter.lowercases_latin(),
+            filter.normalizes_digits(),
+        ]
+        .into_iter()
+        .filter(|enabled| *enabled)
+        .count()
+    }
+
+    #[test]
+    fn letter_mappings_cover_their_ranges() {
+        let filter = NormalizationFilter::default();
+        for c in ['\u{0622}', '\u{0623}', '\u{0625}', '\u{0671}'] {
+            assert_eq!(map_char(c, &filter), 'ا');
+        }
+        assert_eq!(map_char('ى', &filter), 'ي');
+        assert_eq!(map_char('ة', &filter), 'ه');
+        assert_eq!(map_char('A', &filter), 'a');
+        assert_eq!(map_char('Z', &filter), 'z');
+        // Hamza carriers stay unchanged.
+        for c in ['ؤ', 'ئ', 'ء'] {
+            assert_eq!(map_char(c, &filter), c);
+        }
+        // Non-ASCII Latin letters are outside the `A`–`Z` option.
+        assert_eq!(map_char('É', &filter), 'É');
+
+        for (offset, code) in (0x0660..=0x0669).enumerate() {
+            let c = char::from_u32(code).expect("valid digit");
+            assert_eq!(fold_digit(c), char::from(b'0' + offset as u8));
+        }
+        for (offset, code) in (0x06F0..=0x06F9).enumerate() {
+            let c = char::from_u32(code).expect("valid digit");
+            assert_eq!(fold_digit(c), char::from(b'0' + offset as u8));
+        }
+        assert_eq!(fold_digit('0'), '0');
+        assert_eq!(fold_digit('a'), 'a');
+    }
+
+    #[test]
+    fn nfc_runs_before_filtering() {
+        let mut out = String::new();
+        let filter = NormalizationFilter::default();
+
+        // alef + hamza above composes to أ, then maps to ا.
+        normalize_into("ا\u{0654}حمد", &filter, &mut out);
+        assert_eq!(out, "احمد");
+        // With alef unification off, the composed أ survives.
+        normalize_into(
+            "ا\u{0654}حمد",
+            &filter.clone().normalize_alef(false),
+            &mut out,
+        );
+        assert_eq!(out, "أحمد");
+        // waw/yeh + hamza compose to ؤ/ئ and are kept.
+        normalize_into("و\u{0654}", &filter, &mut out);
+        assert_eq!(out, "ؤ");
+        normalize_into("ي\u{0654}", &filter, &mut out);
+        assert_eq!(out, "ئ");
+        // A mark that NFC cannot recompose survives (not a stripped diacritic).
+        normalize_into("ح\u{0654}", &filter, &mut out);
+        assert_eq!(out, "ح\u{0654}");
     }
 }

@@ -8,12 +8,14 @@
 //! - [`ArabicTokenizer`]: splits Arabic and Latin text into tokens while keeping
 //!   Arabic diacritics, tatweel, letters, and digits together according to the
 //!   Arabic rule set.
-//! - [`NormalizationFilter`]: a Tantivy token filter that removes Arabic
-//!   diacritics, the superscript alef, and tatweel from tokens while preserving
-//!   byte offsets, and drops tokens that become empty.
+//! - [`NormalizationFilter`]: a Tantivy token filter that applies NFC, removes
+//!   Arabic diacritics, the superscript alef, and tatweel, and applies
+//!   configurable letter equivalences (alef forms, ta marbuta, alef maksura,
+//!   Arabic-Indic digits, and ASCII Latin case) while preserving byte offsets
+//!   and dropping tokens that become empty.
 //!
-//! Letter unification, stop-word filtering, stemming, and the assembled
-//! analyzer are planned for v0.1.0.
+//! Stop-word filtering, stemming, and the assembled analyzer are planned for
+//! v0.1.0.
 //!
 //! # Example
 //!
@@ -25,12 +27,12 @@
 //! let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
 //!     .filter(NormalizationFilter::default())
 //!     .build();
-//! let mut stream = analyzer.token_stream("الكتابُ في المكتبةِ");
+//! let mut stream = analyzer.token_stream("الْأَسْئِلَةُ في المَكْتَبَةِ");
 //! let mut tokens = Vec::new();
 //! while let Some(token) = stream.next() {
 //!     tokens.push(token.text.clone());
 //! }
-//! assert_eq!(tokens, ["الكتاب", "في", "المكتبة"]);
+//! assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
 //! ```
 //!
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy
