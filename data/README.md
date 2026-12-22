@@ -25,10 +25,10 @@ python -c "import sqlite3; c=sqlite3.connect('data/arabic-data.sqlite'); print(c
 
 | المسار | المحتوى | العدد |
 |---|---|---|
-| `stopwords/default-ar.txt` | **قائمة الوقف الافتراضية** (`arabic_search`)، مُطبَّعة وجاهزة للاستخدام | **137** كلمة |
+| `stopwords/default-ar.txt` | **قائمة الوقف الافتراضية** (`arabic_search`)، مُطبَّعة وجاهزة للاستخدام | **442** كلمة |
 | `stopwords/lucene-ar-normalized.txt` | قائمة Lucene بعد تطبيعها (تُستخدم في `lucene_compatible`) | 88 كلمة |
 | `stopwords/lucene-ar-raw.txt` | قائمة Lucene الأصلية كما هي (بترويسة BSD) | 119 مدخلًا |
-| `stopwords/iso-ar-raw.txt` / `iso-ar-normalized.txt` | قائمة stopwords-iso الواسعة (مرجع للتخصيص، غير افتراضية) | 480 / 432 |
+| `stopwords/iso-ar-raw.txt` / `iso-ar-normalized.txt` | قائمة stopwords-iso الواسعة (مرجع مستقل؛ كلماتها المطبَّعة مدمجة ضمن الافتراضية) | 480 / 432 |
 | `sources/curated-stopwords-additions.txt` | إضافاتنا الأصلية (كلمات وظيفية آمنة) | 49 كلمة |
 | `stopwords/variants.tsv` | كل الصيغ الخام ← المُطبَّعة مع المصدر وهل في الافتراضية | 648 صفًا |
 | `stopwords/merged-normalized.tsv` | اتحاد المُطبَّع من المصادر الثلاثة + أعلام العضوية | 442 كلمة |
@@ -56,7 +56,7 @@ python -c "import sqlite3; c=sqlite3.connect('data/arabic-data.sqlite'); print(c
 |---|---|
 | S1 (المقطّع) | `lexicon/tokenizer-rules.tsv` · `golden/tokenizer.tsv` · `golden/edge_cases.tsv` (stage=tokenizer) |
 | S2–S3 (التطبيع) | `lexicon/normalization-map.tsv` · `golden/normalization.tsv` · `golden/edge_cases.tsv` (stage=normalize, analyzer) |
-| S4 (كلمات الوقف) | `stopwords/default-ar.txt` (الافتراضية 137) · `stopwords/lucene-ar-normalized.txt` · `variants.tsv` للتخصيص |
+| S4 (كلمات الوقف) | `stopwords/default-ar.txt` (الافتراضية 442) · `stopwords/lucene-ar-normalized.txt` · `variants.tsv` للتخصيص |
 | S5 (التجذيع الخفيف) | `golden/stemming.tsv` · `golden/analyzer.tsv` · مرجع Lucene في `sources/lucene-test-vectors.json` |
 | S6 (Snowball اختياري) | لا بيانات اختبار من Snowball في الحزمة (GPLv3+)؛ استخدم أمثلة أصلية ووثائق Snowball (BSD) — انظر `sources/README.md` |
 | S7–S8 (المحلل والتكامل) | `golden/analyzer.tsv` (الـ presets الثلاثة) · `golden/edge_cases.tsv` (stage=analyzer) |
@@ -95,7 +95,7 @@ python -c "import sqlite3; c=sqlite3.connect('data/arabic-data.sqlite'); print(c
 
 | الـ preset | التطبيع | الوقف | التجذيع | ملاحظات |
 |---|---|---|---|---|
-| `arabic_search` (الافتراضي) | كل الخيارات مفعّلة | `default-ar.txt` (137) | خفيف | البحث العربي العام |
+| `arabic_search` (الافتراضي) | كل الخيارات مفعّلة | `default-ar.txt` (442) | خفيف | البحث العربي العام |
 | `lucene_compatible` | كل الخيارات مفعّلة | `lucene-ar-normalized.txt` (88) | خفيف | يقارب `ArabicAnalyzer` في Lucene مع تحسين الترتيب (تطبيع ← وقف ← تجذيع) |
 | `minimal` | معطّل كليًا (لا NFC) | لا يوجد | لا يوجد | تقطيع فقط (`ArabicTokenizer`) |
 
@@ -107,7 +107,9 @@ python -c "import sqlite3; c=sqlite3.connect('data/arabic-data.sqlite'); print(c
 - ✅ **23/23** استعلامًا إيجابيًا يطابق بالضبط مجموعة المستندات المتوقعة في `qrels` (لا مستندات زائدة ولا ناقصة).
 - ✅ الاستعلام `q24` (كلمات وقف فقط) يُحلَّل إلى صفر رموز ولا يطابق شيئًا، و`q25` (الزرافة) لا يطابق شيئًا.
 - ✅ الحد الأعلى لـ Recall@5 لمحلل Tantivy الافتراضي التقديري (SimpleTokenizer + lowercase فقط) = **0.000** (لا يطابق أي استعلام مستندًا ذا صلة؛ أي أن كل الاستعلامات تعتمد على ميزة من محللنا).
-- ✅ لا تكرار ولا كلمات غير مُطبَّعة في القائمة الافتراضية، وأعداد المصادر مطابقة (119، 480، 49).
+> **مكوّن القائمة الافتراضية (442):** اتحاد بلا تكرار لـ 88 كلمة من Lucene المطبَّعة + 49 إضافة أصلية + 432 كلمة من ISO المطبَّعة؛ يتقاطع Lucene/ISO في 79 والإضافات/ISO في 48، فيُضيف ISO 305 كلمات جديدة. أُضيفت هذه الـ305 بقرار المالك في 2026-12-23 (كانت الافتراضية 137 قبلها).
+
+- ✅ لا تكرار ولا كلمات غير مُطبَّعة في القائمة الافتراضية، وأعداد المصادر مطابقة (119، 480، 49)، و`default-ar.txt` يساوي اتحاد Lucene + الإضافات + ISO المطبَّعة.
 - ✅ **التجذيع الخفيف ليس idempotent دائمًا** (مثل `وبالكتاب ← بالكتاب ← كتاب`)، وهذا موثّق ومُختبَر ولا يُدّعى خلافه؛ التطبيع وحده هو الـ idempotent.
 - ✅ عدد جداول SQLite = 14، وعدد صفوف كل جدول يطابق المصدر في TSV، وبصمات `manifest.json` تطابق الملفات.
 
@@ -124,7 +126,7 @@ python -c "import sqlite3; c=sqlite3.connect('data/arabic-data.sqlite'); print(c
 
 ## الصيانة
 
-1. لتعديل كلمات الوقف الافتراضية: عدّل `sources/curated-stopwords-additions.txt` (أو منطق الدمج في البنّاء) ثم أعد التشغيل.
+1. لتعديل كلمات الوقف الافتراضية: عدّل `sources/curated-stopwords-additions.txt` (أو منطق الدمج في البنّاء — الافتراضية حاليًا اتحاد Lucene + الإضافات + ISO المطبَّعة) ثم أعد التشغيل.
 2. لإضافة اختبار ذهبي: أضف الحالة في القوائم الأصلية داخل `data/tools/build_data.py` (`PROJECT_NORM_CASES`، `PROJECT_STEM_CASES`، `PROJECT_ANALYZER_CASES`، `TOKENIZER_CASES`، `EDGE_CASES`) ثم أعد التشغيل.
 3. لتعديل المدونة/الاستعلامات: حرّرهما مباشرة في `eval/` ثم أعد التشغيل؛ سيفشل البنّاء إن انكسرت مطابقة `qrels` (وهذا مقصود).
 4. **لا تعدّل** الملفات المولّدة يدويًا (`golden/*.tsv`، `stopwords/*normalized*`، `stopwords/variants.tsv`، `stopwords/merged-normalized.tsv`، `eval/qrels.tsv`، `arabic-data.sqlite`، `manifest.json`)؛ التعديل في المصدر ثم إعادة التوليد.

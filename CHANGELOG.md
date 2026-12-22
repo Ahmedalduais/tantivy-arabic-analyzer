@@ -24,9 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   NFC are documented extensions).
 - `StopWordFilter`, a Tantivy token filter that drops whole stop-word tokens
   after normalization using O(1) `HashSet` lookups. The embedded default list
-  `AR_STOPWORDS` has 137 normalized words from `data/stopwords/default-ar.txt`
-  (88 normalized Lucene + 49 curated). The optional 432-word
-  `ISO_AR_STOPWORDS` list is off by default. Builder options cover custom
+  `AR_STOPWORDS` has 442 normalized words from `data/stopwords/default-ar.txt`:
+  the deduplicated union of 88 normalized Lucene entries, 49 curated
+  additions, and 432 normalized ISO entries (305 ISO-only words were added to
+  the default list at the owner's request). The standalone 432-word
+  `ISO_AR_STOPWORDS` list is also exported and can be enabled separately when
+  the default list is off or replaced. Builder options cover custom
   replacement (`with_stopwords`), additions (`add_stopwords`), default/ISO
   toggles, and disabling the filter completely. Lookup canonicalization adds
   `ى → ي` for list compatibility without unifying `ة`, and surviving tokens

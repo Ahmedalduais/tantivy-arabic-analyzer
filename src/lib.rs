@@ -16,10 +16,11 @@
 //!   (`ة`) and alef maksura (`ى`) are preserved by default because unifying
 //!   them can corrupt meaning; both mappings are opt-in.
 //! - [`StopWordFilter`]: a Tantivy token filter that drops tokens matching an
-//!   embedded list of 137 normalized Arabic stop words ([`AR_STOPWORDS`]),
-//!   with custom-list, default/ISO-list toggle, and whole-filter disable
-//!   options. It is designed to run after [`NormalizationFilter`] and keeps
-//!   offsets and positions of surviving tokens unchanged.
+//!   embedded list of 442 normalized Arabic stop words ([`AR_STOPWORDS`]), the
+//!   deduplicated union of normalized Lucene, curated, and ISO entries, with
+//!   custom-list, default/ISO-list toggle, and whole-filter disable options.
+//!   It is designed to run after [`NormalizationFilter`] and keeps offsets and
+//!   positions of surviving tokens unchanged.
 //!
 //! Stemming and the assembled analyzer are planned for v0.1.0.
 //!

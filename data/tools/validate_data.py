@@ -234,14 +234,16 @@ def check_stopwords(bd, manifest, fail):
     lucene_norm = bd.dedupe([bd.normalize(w) for w in raw_lucene])
     iso_norm = bd.dedupe([bd.normalize(w) for w in iso_raw if bd.normalize(w) and bd.normalize(w).isalnum()])
     curated_norm = bd.dedupe([bd.normalize(w) for w in curated])
-    default_list = bd.dedupe(lucene_norm + curated_norm)
+    default_list = bd.dedupe(lucene_norm + curated_norm + iso_norm)
 
     if len(raw_lucene) != 119 or len(iso_raw) != 480 or len(curated) != 49:
         fail(f"raw source counts changed: {len(raw_lucene)}, {len(iso_raw)}, {len(curated)}")
     if len(lucene_norm) != 88 or len(iso_norm) != 432 or len(curated_norm) != 49:
         fail(f"normalized counts changed: {len(lucene_norm)}, {len(iso_norm)}, {len(curated_norm)}")
-    if len(default_list) != 137 or len(set(default_list)) != 137:
+    if len(default_list) != 442 or len(set(default_list)) != 442:
         fail(f"default list count/duplicates: {len(default_list)} / {len(set(default_list))}")
+    if set(default_list) != set(lucene_norm) | set(curated_norm) | set(iso_norm):
+        fail("default list is not the union of lucene, curated, and iso normalized lists")
     if any(not w or bd.normalize(w) != w for w in default_list):
         fail("default list has empty or non-normalized entries")
     if set(lucene_norm) & set(curated_norm):
@@ -289,7 +291,7 @@ def check_stopwords(bd, manifest, fail):
 
     sw = manifest["stopwords"]
     expected_sw = {"lucene_raw": 119, "lucene_normalized": 88, "iso_raw": 480,
-                   "iso_normalized_alnum": 432, "curated_additions": 49, "default": 137}
+                   "iso_normalized_alnum": 432, "curated_additions": 49, "default": 442}
     if sw != expected_sw:
         fail(f"manifest.stopwords mismatch: {sw}")
     return default_list
@@ -378,7 +380,7 @@ def main():
     print(f"sqlite: {len(counts)} tables, counts={counts}")
     print(f"golden: norm={g['normalization']} stem={g['stemming']} tokenizer={g['tokenizer']} "
           f"analyzer={g['analyzer']} edge={g['edge']}")
-    print(f"stopwords: default={len(default_list)} (lucene=88 + curated=49; no overlap)")
+    print(f"stopwords: default={len(default_list)} (union of lucene=88 + curated=49 + iso=432; unique)")
     print(f"eval: corpus={c} queries={q} (positive={pos}, negative={neg}) qrels={qr}")
     if failures:
         print("VALIDATION FAILURES:")
