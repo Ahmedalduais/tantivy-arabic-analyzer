@@ -1,14 +1,22 @@
 //! Arabic stemming token filters for Tantivy.
 //!
 //! [`StemmerFilter`] is a [`TokenFilter`] that replaces each token's text with
-//! its light Arabic stem (see [`light_stem`] and the [`light`] module). The
-//! light stemmer is a literal translation of Apache Lucene's `ArabicStemmer`
-//! (Apache-2.0): one prefix pass over [`LIGHT_PREFIXES`] followed by one scan
-//! over [`LIGHT_SUFFIXES`], with Lucene's length rules.
+//! its Arabic stem. It supports two algorithms selected by [`StemmerKind`]:
 //!
-//! Run it after [`NormalizationFilter`](crate::NormalizationFilter) so
+//! - [`StemmerKind::Light`] (the default): a literal translation of Apache
+//!   Lucene's `ArabicStemmer` (Apache-2.0). It performs one prefix pass over
+//!   [`LIGHT_PREFIXES`] followed by one scan over [`LIGHT_SUFFIXES`], with
+//!   Lucene's length rules; see [`light_stem`] and the [`light`] module.
+//! - `StemmerKind::Snowball` (only with the optional `snowball` feature): the
+//!   Arabic Snowball stemmer bundled by `tantivy-stemmers` (BSD-3-Clause),
+//!   exposed as `snowball_stem` in the `snowball` module. It is more aggressive
+//!   and groups more variants together, trading some precision for broader
+//!   recall. It is never enabled by default and pulls no extra dependency
+//!   unless the feature is turned on.
+//!
+//! Run the filter after [`NormalizationFilter`](crate::NormalizationFilter) so
 //! diacritics and tatweel are already gone and letter forms are unified. The
-//! stemmer never drops a token and never touches `offset_from`, `offset_to`,
+//! filter never drops a token and never touches `offset_from`, `offset_to`,
 //! `position`, or `position_length`; offsets keep pointing into the original
 //! unstemmed text.
 //!
@@ -43,21 +51,53 @@ use tantivy_tokenizer_api::{Token, TokenFilter, TokenStream, Tokenizer};
 
 pub mod light;
 
+#[cfg(feature = "snowball")]
+pub mod snowball;
+
 pub use light::{LIGHT_PREFIXES, LIGHT_SUFFIXES, light_stem};
+
+#[cfg(feature = "snowball")]
+pub use snowball::snowball_stem;
 
 use light::light_stem_range;
 
-/// Token filter that replaces each token with its light Arabic stem.
+#[cfg(feature = "snowball")]
+use std::borrow::Cow;
+
+/// Selects the stemming algorithm used by [`StemmerFilter`].
 ///
-/// The algorithm is a literal translation of Lucene's `ArabicStemmer`
-/// (Apache-2.0): one prefix pass and one suffix-table scan with Lucene's
-/// length rules. See the [`light`] module for the tables and length rules.
+/// [`StemmerKind::Light`] is the default. The `Snowball` variant requires the
+/// optional `snowball` feature; without it, only `Light` exists.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum StemmerKind {
+    /// Light Arabic stemmer modeled on Lucene's `ArabicStemmer` (Apache-2.0).
+    ///
+    /// It removes at most one prefix and scans the suffix table once, keeping
+    /// at least two characters. This is the default stemmer.
+    #[default]
+    Light,
+    /// More aggressive Snowball Arabic stemmer (requires the `snowball`
+    /// feature).
+    ///
+    /// It can shorten words further than [`StemmerKind::Light`] and groups
+    /// more spelling variants together, improving recall at the cost of some
+    /// precision. It is available only when the crate is built with the
+    /// `snowball` feature.
+    #[cfg(feature = "snowball")]
+    Snowball,
+}
+
+/// Token filter that replaces each token with its Arabic stem.
+///
+/// The algorithm is selected with [`StemmerKind`]: [`StemmerKind::Light`] by
+/// default (a literal translation of Lucene's `ArabicStemmer`, Apache-2.0;
+/// see the [`light`] module for the tables and length rules), or
+/// `StemmerKind::Snowball` when the optional `snowball` feature is enabled.
 ///
 /// The filter never drops tokens. Token text is replaced with the stem, while
 /// `offset_from`, `offset_to`, `position`, and `position_length` are left
 /// untouched, so offsets still point into the original text. Tokens that do
-/// not match any prefix or suffix (short words, Latin words, digits) pass
-/// through unchanged.
+/// not match pass through unchanged.
 ///
 /// # Example
 ///
@@ -77,18 +117,41 @@ use light::light_stem_range;
 /// }
 /// assert_eq!(tokens, ["مكتب", "مدرس", "معلم"]);
 /// ```
+///
+/// With the `snowball` feature, select Snowball with
+/// `StemmerFilter::default().with_kind(StemmerKind::Snowball)`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StemmerFilter {
-    // A private marker keeps `StemmerFilter::default()` idiomatic in user code
-    // (Clippy warns when `default()` is called on a unit struct).
-    _private: (),
+    kind: StemmerKind,
 }
 
 impl StemmerFilter {
-    /// Creates a light-stemming filter. This is the same as
-    /// [`StemmerFilter::default`].
+    /// Creates a filter using the default [`StemmerKind::Light`] stemmer.
+    /// This is the same as [`StemmerFilter::default`].
     pub const fn new() -> Self {
-        Self { _private: () }
+        Self {
+            kind: StemmerKind::Light,
+        }
+    }
+
+    /// Selects the stemming algorithm used by this filter.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{StemmerFilter, StemmerKind};
+    ///
+    /// let filter = StemmerFilter::default().with_kind(StemmerKind::Light);
+    /// assert_eq!(filter.kind(), StemmerKind::Light);
+    /// ```
+    pub const fn with_kind(mut self, kind: StemmerKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Returns the stemming algorithm used by this filter.
+    pub const fn kind(&self) -> StemmerKind {
+        self.kind
     }
 }
 
@@ -98,6 +161,7 @@ impl TokenFilter for StemmerFilter {
     fn transform<T: Tokenizer>(self, tokenizer: T) -> Self::Tokenizer<T> {
         StemmerTokenizer {
             tokenizer,
+            kind: self.kind,
             buffer: String::new(),
         }
     }
@@ -107,6 +171,7 @@ impl TokenFilter for StemmerFilter {
 #[derive(Clone, Debug)]
 pub struct StemmerTokenizer<T> {
     tokenizer: T,
+    kind: StemmerKind,
     buffer: String,
 }
 
@@ -117,6 +182,7 @@ impl<T: Tokenizer> Tokenizer for StemmerTokenizer<T> {
         self.buffer.clear();
         StemmerTokenStream {
             tail: self.tokenizer.token_stream(text),
+            kind: self.kind,
             buffer: &mut self.buffer,
         }
     }
@@ -125,6 +191,7 @@ impl<T: Tokenizer> Tokenizer for StemmerTokenizer<T> {
 /// [`TokenStream`] produced by [`StemmerTokenizer`].
 pub struct StemmerTokenStream<'a, T> {
     tail: T,
+    kind: StemmerKind,
     buffer: &'a mut String,
 }
 
@@ -134,15 +201,32 @@ impl<T: TokenStream> TokenStream for StemmerTokenStream<'_, T> {
             return false;
         }
         let token = self.tail.token_mut();
-        let range = light_stem_range(&token.text);
-        if range.start == 0 && range.end == token.text.len() {
-            return true;
+        match self.kind {
+            StemmerKind::Light => {
+                let range = light_stem_range(&token.text);
+                if range.start == 0 && range.end == token.text.len() {
+                    return true;
+                }
+                // Reuse one scratch buffer per tokenizer across tokens and
+                // streams: copy the stem out of the token, then swap the two
+                // allocations.
+                self.buffer.clear();
+                self.buffer.push_str(&token.text[range]);
+                mem::swap(&mut token.text, self.buffer);
+            }
+            #[cfg(feature = "snowball")]
+            StemmerKind::Snowball => match snowball_stem(&token.text) {
+                Cow::Borrowed(stem) => {
+                    if stem == token.text {
+                        return true;
+                    }
+                    self.buffer.clear();
+                    self.buffer.push_str(stem);
+                    mem::swap(&mut token.text, self.buffer);
+                }
+                Cow::Owned(stem) => token.text = stem,
+            },
         }
-        // Reuse one scratch buffer per tokenizer across tokens and streams:
-        // copy the stem out of the token, then swap the two allocations.
-        self.buffer.clear();
-        self.buffer.push_str(&token.text[range]);
-        mem::swap(&mut token.text, self.buffer);
         true
     }
 
@@ -160,7 +244,7 @@ mod tests {
     use tantivy::tokenizer::TextAnalyzer;
     use tantivy_tokenizer_api::TokenStream;
 
-    use super::{StemmerFilter, light_stem};
+    use super::{StemmerFilter, StemmerKind, light_stem};
     use crate::tokenizer::ArabicTokenizer;
 
     #[test]
@@ -168,6 +252,12 @@ mod tests {
         assert_eq!(StemmerFilter::default(), StemmerFilter::new());
         let filter: StemmerFilter = Default::default();
         assert_eq!(filter, StemmerFilter::new());
+        assert_eq!(filter.kind(), StemmerKind::Light);
+        assert_eq!(StemmerKind::default(), StemmerKind::Light);
+        assert_eq!(
+            StemmerFilter::new().with_kind(StemmerKind::Light),
+            StemmerFilter::new()
+        );
     }
 
     #[test]
@@ -208,6 +298,28 @@ mod tests {
                 "stem {stem:?} must be a subslice of {word:?}"
             );
             assert!(stem.chars().count() >= 2 || word.chars().count() < 2);
+        }
+    }
+
+    #[cfg(feature = "snowball")]
+    #[test]
+    fn snowball_kind_is_selectable_and_reused() {
+        let filter = StemmerFilter::default().with_kind(StemmerKind::Snowball);
+        assert_eq!(filter.kind(), StemmerKind::Snowball);
+        assert_ne!(filter, StemmerFilter::default());
+
+        let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
+            .filter(filter)
+            .build();
+        for (input, expected) in [
+            ("المكتبات", "مكتب"),
+            ("English", "English"),
+            ("المكتبات", "مكتب"),
+        ] {
+            let mut stream = analyzer.token_stream(input);
+            assert!(stream.advance());
+            assert_eq!(stream.token().text, expected, "input {input}");
+            assert!(!stream.advance());
         }
     }
 }

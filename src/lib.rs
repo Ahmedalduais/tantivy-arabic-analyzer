@@ -27,9 +27,12 @@
 //!   with Lucene's length rules. It runs on normalized tokens, keeps offsets
 //!   and positions untouched, never drops a token, and is not idempotent
 //!   (for example `وبالكتاب` → `بالكتاب` in one pass).
+//! - [`StemmerKind`] and, with the optional `snowball` feature, the more
+//!   aggressive Snowball Arabic stemmer (`snowball_stem` and
+//!   `StemmerKind::Snowball`). The default build uses the light stemmer and
+//!   does not pull in the Snowball dependency.
 //!
-//! The assembled `ArabicAnalyzer` and the optional Snowball stemmer are
-//! planned for v0.1.0.
+//! The assembled `ArabicAnalyzer` is planned for v0.1.0.
 //!
 //! # Example
 //!
@@ -63,8 +66,11 @@ pub mod stopwords;
 pub mod tokenizer;
 
 pub use normalize::{NormalizationFilter, NormalizationTokenStream, NormalizationTokenizer};
+#[cfg(feature = "snowball")]
+pub use stemmer::snowball_stem;
 pub use stemmer::{
-    LIGHT_PREFIXES, LIGHT_SUFFIXES, StemmerFilter, StemmerTokenStream, StemmerTokenizer, light_stem,
+    LIGHT_PREFIXES, LIGHT_SUFFIXES, StemmerFilter, StemmerKind, StemmerTokenStream,
+    StemmerTokenizer, light_stem,
 };
 pub use stopwords::{
     AR_STOPWORDS, ISO_AR_STOPWORDS, StopWordFilter, StopWordTokenStream, StopWordTokenizer,

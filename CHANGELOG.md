@@ -47,6 +47,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matching Lucene). All 49 rows of `data/golden/stemming.tsv` (21 Lucene + 28
   project) and all 44 rows of `data/golden/analyzer.tsv` pass; see
   `examples/stemming_demo.rs` (40-word table with a Lucene comparison column).
+- Optional Arabic Snowball stemming behind the off-by-default `snowball`
+  feature (`StemmerKind::{Light, Snowball}`, `StemmerFilter::with_kind`, and
+  `snowball_stem`). The feature enables the optional `tantivy-stemmers = "0.4"`
+  dependency with default features off and only `arabic` enabled (BSD-3-Clause);
+  default builds and `cargo tree` are unchanged. `StemmerKind::Light` stays the
+  default and keeps all S5 behavior. Snowball is more aggressive and improves
+  recall at the cost of precision (for example `كتبوا → كتب` but also
+  `برمجة → رمج`); it never drops tokens and preserves offsets and positions.
+  No GPLv3+ `snowball-data` fixtures are included; see
+  `examples/snowball_demo.rs` (15-word Light vs Snowball comparison).
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.

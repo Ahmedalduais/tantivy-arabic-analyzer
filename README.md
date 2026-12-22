@@ -4,9 +4,10 @@ Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
 > **Status:** early development (v0.0.1). `ArabicTokenizer`,
-> `NormalizationFilter`, `StopWordFilter`, and `StemmerFilter` (light stemming)
-> are implemented. `ArabicAnalyzer` and the optional Snowball stemmer are
-> planned for v0.1.0. The crate has not been published to crates.io.
+> `NormalizationFilter`, `StopWordFilter`, and `StemmerFilter` (light stemming
+> by default, plus optional Snowball stemming behind the `snowball` feature)
+> are implemented. `ArabicAnalyzer` is planned for v0.1.0. The crate has not
+> been published to crates.io.
 
 ## Usage
 
@@ -203,6 +204,64 @@ normalization on `مصطفى`, `الموسيقى`, and `المكتبة`:
 cargo run --example stemming_demo
 ```
 
+### Optional Snowball stemming (`snowball` feature)
+
+The default stemmer is the light stemmer above. For broader recall you can opt
+into the Arabic Snowball stemmer with the optional `snowball` feature, which
+is off by default and adds no dependency to a default build. Enable it in your
+dependency (`features = ["snowball"]`) and select `StemmerKind::Snowball`:
+
+```rust
+use tantivy::tokenizer::TextAnalyzer;
+use tantivy_arabic_analyzer::{
+    ArabicTokenizer, NormalizationFilter, StemmerFilter, StemmerKind,
+};
+use tantivy_tokenizer_api::TokenStream;
+
+let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
+    .filter(NormalizationFilter::default())
+    .filter(StemmerFilter::default().with_kind(StemmerKind::Snowball))
+    .build();
+let mut stream = analyzer.token_stream("المكتبات في المكتبة");
+let mut tokens = Vec::new();
+while let Some(token) = stream.next() {
+    tokens.push(token.text.clone());
+}
+assert_eq!(tokens, ["مكتب", "في", "مكتب"]);
+```
+
+- `StemmerKind::Light` is the default and behaves exactly like S5. The
+  `StemmerKind::Snowball` variant and `snowball_stem` exist only when the
+  `snowball` feature is enabled, so code that selects Snowball fails to compile
+  rather than silently falling back when the feature is off.
+- **Precision vs recall:** the light stemmer is conservative and matches
+  Lucene's `ArabicStemmer` (one prefix, one suffix scan, at least two characters
+  survive). Snowball is more aggressive: it removes more prefixes and suffixes,
+  including verb endings, and groups more spelling variants together
+  (`كتبوا → كتب`, `مكتبتهم → مكتب`, `المستخدمين → مستخدم`), but it can also
+  shorten a word past its root (`برمجة → رمج`, `معلومات → معلوما`). That is why
+  Snowball stays opt-in and is not the default.
+- **Same filter contract:** like `StemmerFilter` with the light stemmer,
+  Snowball never drops a token and leaves `offset_from`, `offset_to`,
+  `position`, and `position_length` untouched. It runs after
+  `NormalizationFilter` and also performs its own normalization of some hamza
+  forms and final alef maksura. Enable `normalize_ta_marbuta(true)` only with
+  care: Snowball treats `ة` and `ه` differently, so with the crate default
+  `المكتبة` stems to `مكتب`, while after `ة → ه` it stems to `مكتبه`.
+- **Dependency and source:** the feature enables the optional
+  `tantivy-stemmers = "0.4"` dependency with default features off and only the
+  `arabic` feature (BSD-3-Clause; the Snowball Arabic algorithm is by Assem
+  Chelli and Abdelkrim Aries, also BSD-3-Clause). A default build does not
+  include it (`cargo tree` stays unchanged). No upstream `snowball-data`
+  fixtures (GPLv3+) are copied into this repository; all examples and tests are
+  original.
+
+Compare light and Snowball stems on 15 words (raw → normalized → both stems):
+
+```bash
+cargo run --example snowball_demo --features snowball
+```
+
 Try it in the terminal with the test CLI:
 
 ```bash
@@ -215,7 +274,8 @@ cargo run -p tantivy-arabic-cli -- "الكتابُ في المكتبةِ"
 
 Compare the tokenizer's output with Tantivy's `SimpleTokenizer`, print the
 normalization table of 20 words, compare normalization with Lucene's
-`ArabicNormalizer`, run the stop-word demo, or print the light-stemming table:
+`ArabicNormalizer`, run the stop-word demo, print the light-stemming table, or
+compare light and Snowball stemming:
 
 ```bash
 cargo run --example compare_simple_tokenizer
@@ -223,12 +283,11 @@ cargo run --example normalize_demo
 cargo run --example compare_lucene_normalization
 cargo run --example stopwords_demo
 cargo run --example stemming_demo
+cargo run --example snowball_demo --features snowball
 ```
 
 ## Planned scope (v0.1.0)
 
-- Optional Snowball stemming behind the `snowball` feature, alongside the
-  light stemmer.
 - `ArabicAnalyzer` with a builder, presets, and one-line Tantivy registration.
 
 ## Repository layout
@@ -237,9 +296,11 @@ cargo run --example stemming_demo
   `stemmer/` available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
 - `examples/` — runnable examples (tokenizer comparison, normalization demo,
-  Lucene normalization comparison, stop-word demo, light-stemming demo).
+  Lucene normalization comparison, stop-word demo, light-stemming demo, and
+  the optional Snowball comparison demo).
 - `tests/` — integration tests, including golden tokenizer, normalization,
-  stopping, and stemming vectors, plus golden analyzer chains.
+  stopping, and stemming vectors, golden analyzer chains, and Snowball tests
+  behind the `snowball` feature.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
   licenses, and build/validation scripts. See [`data/README.md`](data/README.md).

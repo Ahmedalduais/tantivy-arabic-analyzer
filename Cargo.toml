@@ -15,9 +15,17 @@ exclude = ["agent.md", "cli"]
 members = ["cli"]
 resolver = "3"
 
+[features]
+snowball = ["dep:tantivy-stemmers"]
+
 [dependencies]
+tantivy-stemmers = { version = "0.4", default-features = false, features = ["arabic"], optional = true }
 tantivy-tokenizer-api = "0.7"
 unicode-normalization = "0.1"
 
 [dev-dependencies]
 tantivy = "0.27"
+
+[[example]]
+name = "snowball_demo"
+required-features = ["snowball"]
