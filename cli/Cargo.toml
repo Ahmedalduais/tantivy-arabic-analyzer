@@ -1,0 +1,16 @@
+[package]
+name = "tantivy-arabic-cli"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "Interactive command-line tool for trying out tantivy-arabic-analyzer."
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "arabic-cli"
+path = "src/main.rs"
+
+[dependencies]
+tantivy-arabic-analyzer = { path = ".." }
+tantivy-tokenizer-api = "0.7"

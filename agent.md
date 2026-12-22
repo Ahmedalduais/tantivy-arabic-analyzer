@@ -189,6 +189,11 @@ tantivy-arabic-analyzer/
 ├── examples/
 │   ├── basic.rs            # طباعة رموز جملة
 │   └── search.rs           # فهرس صغير + استعلامات
+├── cli/                     # أداة سطر أوامر تفاعلية لتجربة المقطّع (بطلب المالك، خارج السبرنتات)
+│   ├── Cargo.toml           # عضو workspace: tantivy-arabic-cli (bin: arabic-cli)
+│   ├── README.md            # طريقة التشغيل
+│   ├── src/main.rs          # الوضع التفاعلي + وضع الوسائط + :q/:help
+│   └── tests/cli.rs         # اختبارات تكامل للـ CLI
 ├── tests/
 │   ├── tokenizer.rs
 │   ├── normalization.rs
@@ -364,6 +369,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 
 > **ملاحظة تنفيذ S1 (2026-12-22):** نُفّذ `ArabicTokenizer` و`ArabicTokenStream` في `src/tokenizer.rs` (مُصدَّران من جذر الكرت) وفق `tokenizer-rules.tsv`: الرمز سلسلة متصلة من `char::is_alphanumeric()` + التطويل U+0640 + علامات الجمع U+064B–U+065F + الألف الخنجرية U+0670، وكل ما عداها فاصل يُهمل. في `tests/tokenizer.rs` 11 اختبارًا: اختبارات البوابة التسعة + اختبار خاصية على 4000 سلسلة عشوائية (offset_from/offset_to حدود UTF-8، `text[from..to] == text`، لا إسقاط لحرف كلمة، positions متسلسلة) + اختبار مقارنة مع `SimpleTokenizer`. أُضيف `examples/compare_simple_tokenizer.rs` (جدول مقارنة قابل للتشغيل) وحُدّثت وثائق `lib.rs` و`README.md` و`CHANGELOG.md`.
 > **اكتشاف S1 (تصحيح افتراض في الخطة):** `SimpleTokenizer` في Tantivy 0.27 **لا يفتّت** النص المشكول؛ لأن `char::is_alphanumeric()` في Rust يعتبر علامات الجمع العربية U+064B–U+065F والألف الخنجرية U+0670 والتطويل U+0640 أحرفًا ألفبائية. تحققنا من ذلك عمليًا (`examples/compare_simple_tokenizer.rs` واختبار المقارنة: تدفّقا الرموز متطابقان في النص المشكول)، لذا عُدّلت صياغة مهمة المقارنة وعرض السبرنت لتوثيق التطابق الفعلي بدل تفتيت غير موجود. تبقى قيمة `ArabicTokenizer` في أنه قاعدة عربية صريحة وموثّقة قابلة للتركيب مع فلاتر التطبيع/الوقف/التجذيع القادمة، وفي أن قواعده مثبتة باختبارات الحزمة الذهبية.
+> **إضافة بطلب المالك (2026-12-22):** أُضيف مجلد `cli/` كعضو workspace (`tantivy-arabic-cli`، تنفيذي `arabic-cli`) لتجربة المقطّع يدويًا: `cargo run -p tantivy-arabic-cli` للوضع التفاعلي أو `cargo run -p tantivy-arabic-cli -- "الجملة"` لتمرير جملة مباشرة؛ يعرض الرموز مع `position` و`bytes` حدود UTF-8. هذا خارج نطاق السبرنتات ولا يغيّر حالة S1.
 > **حالة S1:** كل المهام وبوابة القبول 🟩: `cargo test` ← 15 اختبارًا ناجحًا (3 وحدة + 11 تكامل + 1 doctest)، `cargo fmt --check` نظيف، `cargo clippy --all-targets -- -D warnings` نظيف، `cargo doc --no-deps` نظيف مع `-D warnings`، و`validate_data.py` ← `DATA PACKAGE VALID`. ودُمج الفرع `sprint/S1-arabic-tokenizer` في `main` (الـ commit `cb36015` موسوم `sprint-1`، والدمج `c6c8944`)، و[CI على GitHub](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51145933042) أخضر بالكامل: `Test (stable)` ✓، `Test (1.88.0)` ✓، `Validate data package` ✓.
 
 **عرض السبرنت (Demo):** `cargo run --example compare_simple_tokenizer` ← جدول `SimpleTokenizer` مقابل `ArabicTokenizer` على جملة مشكولة، مع [CI الأخضر](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51145933042).

@@ -29,6 +29,16 @@ filters can apply NFC before stripping them. Whitespace, punctuation, symbols,
 emoji, ZWJ/ZWNJ, and underscores are delimiters. Offsets are byte offsets into
 the original text.
 
+Try it in the terminal with the test CLI:
+
+```bash
+# Interactive mode: type a sentence and press Enter (:q to quit)
+cargo run -p tantivy-arabic-cli
+
+# Or pass a sentence directly
+cargo run -p tantivy-arabic-cli -- "الكتابُ في المكتبةِ"
+```
+
 Compare its output with Tantivy's `SimpleTokenizer`:
 
 ```bash
@@ -49,6 +59,7 @@ cargo run --example compare_simple_tokenizer
 ## Repository layout
 
 - `src/` — Rust crate (`tokenizer.rs` available at this stage).
+- `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
 - `examples/` — runnable examples (tokenizer comparison).
 - `tests/` — integration tests, including the golden tokenizer vectors.
 - `data/` — verified Arabic data package: stop-word lists, normalization and

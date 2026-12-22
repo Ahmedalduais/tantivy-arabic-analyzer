@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ArabicTokenizer`, an Arabic-aware Tantivy tokenizer that keeps diacritics,
   tatweel, letters, and digits inside tokens and reports byte offsets.
+- `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
+  interactive and one-shot tokenizer test console showing tokens, positions,
+  and byte offsets.
 
 ## [0.0.1] - 2026-12-22
 
