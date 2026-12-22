@@ -3,13 +3,40 @@
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** early development (scaffolding, v0.0.1). The analyzer API is not
-> implemented yet, and the crate has not been published to crates.io.
+> **Status:** early development (v0.0.1). `ArabicTokenizer` is implemented.
+> Normalization filters, stop-word filtering, stemming, `ArabicAnalyzer`, and the
+> optional Snowball stemmer are planned for v0.1.0. The crate has not been
+> published to crates.io.
+
+## Usage
+
+```rust
+use tantivy_arabic_analyzer::ArabicTokenizer;
+use tantivy_tokenizer_api::{TokenStream, Tokenizer};
+
+let mut tokenizer = ArabicTokenizer::new();
+let mut stream = tokenizer.token_stream("الكتابُ في المكتبةِ");
+let mut tokens = Vec::new();
+while let Some(token) = stream.next() {
+    tokens.push(token.text.clone());
+}
+assert_eq!(tokens, ["الكتابُ", "في", "المكتبةِ"]);
+```
+
+`ArabicTokenizer` keeps Arabic combining marks (`U+064B`–`U+065F`), the
+superscript alef (`U+0670`), and tatweel (`U+0640`) inside the token, so later
+filters can apply NFC before stripping them. Whitespace, punctuation, symbols,
+emoji, ZWJ/ZWNJ, and underscores are delimiters. Offsets are byte offsets into
+the original text.
+
+Compare its output with Tantivy's `SimpleTokenizer`:
+
+```bash
+cargo run --example compare_simple_tokenizer
+```
 
 ## Planned scope (v0.1.0)
 
-- `ArabicTokenizer`: Arabic-aware tokenization that keeps diacritics, tatweel,
-  and Arabic-Indic digits inside tokens.
 - Normalization: per-token NFC, diacritics and tatweel removal, alef / ta
   marbuta / alef maksura unification, Arabic-Indic digit folding, and Latin
   lowercasing. Every normalization step is configurable.
@@ -21,7 +48,9 @@ tokenizer, normalization, stop words, and stemming.
 
 ## Repository layout
 
-- `src/` — Rust crate (placeholder at this stage).
+- `src/` — Rust crate (`tokenizer.rs` available at this stage).
+- `examples/` — runnable examples (tokenizer comparison).
+- `tests/` — integration tests, including the golden tokenizer vectors.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
   licenses, and build/validation scripts. See [`data/README.md`](data/README.md).
