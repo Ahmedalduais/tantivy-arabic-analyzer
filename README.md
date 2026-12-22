@@ -3,17 +3,24 @@
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** early development (v0.0.1). `ArabicAnalyzer` (builder, presets,
-> and Tantivy registration), `ArabicTokenizer`, `NormalizationFilter`,
-> `StopWordFilter`, and `StemmerFilter` (light stemming by default, plus
-> optional Snowball stemming behind the `snowball` feature) are implemented.
-> Tantivy `QueryParser` integration tests and a search example are planned for
-> v0.1.0. The crate has not been published to crates.io.
+> **Status:** early development (v0.0.1). `ArabicAnalyzer` (config, presets,
+> optional builder, and Tantivy registration), `ArabicTokenizer`,
+> `NormalizationFilter`, `StopWordFilter`, and `StemmerFilter` (light stemming
+> by default, plus optional Snowball stemming behind the `snowball` feature)
+> are implemented. Real Tantivy 0.27 indexing and `QueryParser` search are
+> covered by `tests/tantivy_integration.rs` and `examples/search.rs`.
+> Edge-case hardening, quality evaluation, benchmarks, and release packaging
+> remain. The crate has not been published to crates.io.
 
 ## Usage
 
 The recommended entry point is `ArabicAnalyzer`, which chains
-`ArabicTokenizer → NormalizationFilter → StopWordFilter → StemmerFilter`:
+`ArabicTokenizer → NormalizationFilter → StopWordFilter → StemmerFilter`.
+`ArabicAnalyzerConfig` is the primary interface: it is a public struct with
+`Default`, presets, and public fields, and is passed directly to
+`ArabicAnalyzer::new(config)`. `ArabicAnalyzerBuilder` is an optional chainable
+alternative. The default `ArabicAnalyzer::default()` uses the `arabic_search`
+preset:
 
 ```rust
 use tantivy_arabic_analyzer::ArabicAnalyzer;
@@ -42,12 +49,12 @@ light stemmer. Two more presets are available:
 | `ArabicAnalyzer::lucene_compatible()` | all seven options | 88 normalized Lucene words | light |
 | `ArabicAnalyzer::minimal()` | disabled (no NFC either) | disabled | disabled |
 
-Build from a config or customize with the builder:
+Build from a config or customize with the optional builder:
 
 ```rust
 use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig, StemmerKind};
 
-let analyzer = ArabicAnalyzer::from_config(ArabicAnalyzerConfig::lucene_compatible());
+let analyzer = ArabicAnalyzer::new(ArabicAnalyzerConfig::lucene_compatible());
 
 let custom = ArabicAnalyzer::builder()
     .normalize_ta_marbuta(false)
@@ -82,6 +89,75 @@ preset:
 ```bash
 cargo run --example basic
 ```
+
+### Searching with Tantivy
+
+Register the analyzer under the tokenizer name used by the text fields
+**before** constructing `QueryParser`, because the parser clones the index's
+tokenizer manager:
+
+```rust
+use tantivy::collector::TopDocs;
+use tantivy::query::QueryParser;
+use tantivy::schema::{IndexRecordOption, Schema, TantivyDocument, TextFieldIndexing, TextOptions};
+use tantivy::Index;
+use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+
+let mut schema_builder = Schema::builder();
+let body = schema_builder.add_text_field(
+    "body",
+    TextOptions::default().set_indexing_options(
+        TextFieldIndexing::default()
+            .set_tokenizer("arabic")
+            .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+    ),
+);
+let index = Index::create_in_ram(schema_builder.build());
+index.tokenizers().register(
+    "arabic",
+    ArabicAnalyzer::new(ArabicAnalyzerConfig::default()),
+);
+
+let mut writer = index.writer::<TantivyDocument>(50_000_000)?;
+let mut doc = TantivyDocument::new();
+doc.add_text(body, "والكتابُ في المكتبةِ");
+writer.add_document(doc)?;
+writer.commit()?;
+
+let reader = index.reader()?;
+let searcher = reader.searcher();
+let parser = QueryParser::for_index(&index, vec![body]);
+let query = parser.parse_query("مكتبه")?;
+let hits = searcher.search(&query, &TopDocs::with_limit(10).order_by_score())?;
+assert_eq!(hits.len(), 1);
+```
+
+**Stop-word-only queries:** a query such as `في` or `في من على` analyzes to
+zero tokens. Tantivy 0.27's strict `QueryParser::parse_query` turns a single
+stop word into an empty query (zero hits), but rejects several filtered tokens
+with `QueryParserError::AllButQueryForbidden`, while `parse_query_lenient`
+would turn the empty AST into a match-all query. Check the registered analyzer
+first and return zero hits whenever no tokens survive, as
+`tests/tantivy_integration.rs` and `examples/search.rs` do.
+
+Run the search example, which builds a temporary index over the 40-document
+evaluation corpus with the default analyzer, runs all 25 queries from
+`data/eval/queries.tsv` through `QueryParser`, and prints each query next to
+the expected qrels document set and the actual BM25-ranked hits:
+
+```bash
+cargo run --example search
+cargo run --example search -- "الكتاب في المكتبة"
+```
+
+`tests/tantivy_integration.rs` covers the real-engine acceptance gates on a
+10-document corpus slice plus a reference document containing `والكتابُ`:
+hamza forms (`احمد` finds `أحمد`), ta marbuta (`مكتبه` finds `المكتبة`),
+light stemming (`كتاب` finds `والكتابُ`), vocalized input (`كِتَاب` finds
+`كتاب`), stop-word-only queries (`في` returns no documents), an absent word
+(`زرافة` returns no documents), BM25 ordering, and exact document sets for all
+25 evaluation queries against `qrels.tsv` (23 positive, 1 stop-word-only, and
+1 negative).
 
 ### Tokenizer
 
@@ -356,6 +432,7 @@ compare light and Snowball stemming, or run the full analyzer demo:
 
 ```bash
 cargo run --example basic
+cargo run --example search
 cargo run --example compare_simple_tokenizer
 cargo run --example normalize_demo
 cargo run --example compare_lucene_normalization
@@ -366,21 +443,23 @@ cargo run --example snowball_demo --features snowball
 
 ## Planned scope (v0.1.0)
 
-- Tantivy 0.27 `QueryParser` integration tests and a runnable search example.
-- Edge-case hardening and property tests, quality evaluation on the bundled
-  corpus, benchmarks, and final documentation/CI packaging for 0.1.0.
+- Edge-case hardening and property tests, configuration guide, quality
+  evaluation on the bundled corpus, benchmarks, and final documentation/CI
+  packaging for 0.1.0.
 
 ## Repository layout
 
 - `src/` — Rust crate (`analyzer.rs`, `config.rs`, `tokenizer.rs`,
   `normalize.rs`, `stopwords.rs`, and `stemmer/` available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
-- `examples/` — runnable examples (analyzer demo, tokenizer comparison,
-  normalization demo, Lucene normalization comparison, stop-word demo,
-  light-stemming demo, and the optional Snowball comparison demo).
+- `examples/` — runnable examples (analyzer demo, Tantivy search over the
+  evaluation corpus, tokenizer comparison, normalization demo, Lucene
+  normalization comparison, stop-word demo, light-stemming demo, and the
+  optional Snowball comparison demo).
 - `tests/` — integration tests, including golden tokenizer, normalization,
   stopping, and stemming vectors, the assembled analyzer chain across all
-  presets (`analyzer_chain.rs`), and Snowball tests behind the `snowball`
+  presets (`analyzer_chain.rs`), real Tantivy indexing and `QueryParser`
+  search (`tantivy_integration.rs`), and Snowball tests behind the `snowball`
   feature.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,

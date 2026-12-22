@@ -939,6 +939,7 @@ dependencies = [
  "tantivy",
  "tantivy-stemmers",
  "tantivy-tokenizer-api 0.7.0",
+ "tempfile",
  "unicode-normalization",
 ]
 
