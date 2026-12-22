@@ -3,12 +3,22 @@
 //! Arabic language analysis for [Tantivy]: tokenization that respects Arabic
 //! diacritics, normalization, stop-word filtering, and stemming.
 //!
-//! This crate is at the scaffolding stage (v0.0.1). The analyzer API will be
-//! implemented incrementally towards v0.1.0 and is not available yet.
+//! Currently available:
+//!
+//! - [`ArabicTokenizer`]: splits Arabic and Latin text into tokens while keeping
+//!   Arabic diacritics, tatweel, letters, and digits together according to the
+//!   Arabic rule set.
+//!
+//! Normalization, stop-word filtering, stemming, and the assembled analyzer are
+//! planned for v0.1.0.
 //!
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy
 
 #![forbid(unsafe_code)]
+
+pub mod tokenizer;
+
+pub use tokenizer::{ArabicTokenStream, ArabicTokenizer};
 
 #[cfg(test)]
 mod tests {

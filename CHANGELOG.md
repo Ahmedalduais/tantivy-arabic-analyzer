@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ArabicTokenizer`, an Arabic-aware Tantivy tokenizer that keeps diacritics,
+  tatweel, letters, and digits inside tokens and reports byte offsets.
+
 ## [0.0.1] - 2026-12-22
 
 ### Added
