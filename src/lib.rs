@@ -21,26 +21,36 @@
 //!   custom-list, default/ISO-list toggle, and whole-filter disable options.
 //!   It is designed to run after [`NormalizationFilter`] and keeps offsets and
 //!   positions of surviving tokens unchanged.
+//! - [`StemmerFilter`] / [`light_stem`]: a light Arabic stemmer that is a
+//!   literal translation of Apache Lucene's `ArabicStemmer` (Apache-2.0). One
+//!   prefix pass over [`LIGHT_PREFIXES`] and one scan over [`LIGHT_SUFFIXES`]
+//!   with Lucene's length rules. It runs on normalized tokens, keeps offsets
+//!   and positions untouched, never drops a token, and is not idempotent
+//!   (for example `وبالكتاب` → `بالكتاب` in one pass).
 //!
-//! Stemming and the assembled analyzer are planned for v0.1.0.
+//! The assembled `ArabicAnalyzer` and the optional Snowball stemmer are
+//! planned for v0.1.0.
 //!
 //! # Example
 //!
 //! ```
 //! use tantivy::tokenizer::TextAnalyzer;
-//! use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter, StopWordFilter};
+//! use tantivy_arabic_analyzer::{
+//!     ArabicTokenizer, NormalizationFilter, StemmerFilter, StopWordFilter,
+//! };
 //! use tantivy_tokenizer_api::TokenStream;
 //!
 //! let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
 //!     .filter(NormalizationFilter::default())
 //!     .filter(StopWordFilter::default())
+//!     .filter(StemmerFilter::default())
 //!     .build();
-//! let mut stream = analyzer.token_stream("الْأَسْئِلَةُ في المَكْتَبَةِ");
+//! let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
 //! let mut tokens = Vec::new();
 //! while let Some(token) = stream.next() {
 //!     tokens.push(token.text.clone());
 //! }
-//! assert_eq!(tokens, ["الاسئلة", "المكتبة"]);
+//! assert_eq!(tokens, ["كتاب", "مكتب"]);
 //! ```
 //!
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy
@@ -48,10 +58,14 @@
 #![forbid(unsafe_code)]
 
 pub mod normalize;
+pub mod stemmer;
 pub mod stopwords;
 pub mod tokenizer;
 
 pub use normalize::{NormalizationFilter, NormalizationTokenStream, NormalizationTokenizer};
+pub use stemmer::{
+    LIGHT_PREFIXES, LIGHT_SUFFIXES, StemmerFilter, StemmerTokenStream, StemmerTokenizer, light_stem,
+};
 pub use stopwords::{
     AR_STOPWORDS, ISO_AR_STOPWORDS, StopWordFilter, StopWordTokenStream, StopWordTokenizer,
 };
