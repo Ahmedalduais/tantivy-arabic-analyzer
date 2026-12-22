@@ -11,12 +11,15 @@
 //!   [`StemmerFilter`] in that fixed order. It implements
 //!   [`Tokenizer`](tantivy_tokenizer_api::Tokenizer), is
 //!   `Clone + Send + Sync + 'static`, and can be registered with Tantivy using
-//!   `index.tokenizers().register("arabic", analyzer)`. The default preset is
-//!   [`ArabicAnalyzerConfig::arabic_search`]; [`ArabicAnalyzerConfig::lucene_compatible`]
-//!   and [`ArabicAnalyzerConfig::minimal`] are also available.
-//! - [`ArabicAnalyzerBuilder`]: chainable configuration of normalization
-//!   options, stop-word lists, and the stemmer; [`ArabicAnalyzerConfig`] holds
-//!   the presets and explicit settings.
+//!   `index.tokenizers().register("arabic", analyzer)`. The primary entry point
+//!   is [`ArabicAnalyzer::new`], which takes a public [`ArabicAnalyzerConfig`]
+//!   directly (`ArabicAnalyzer::new(ArabicAnalyzerConfig::default())`).
+//!   [`ArabicAnalyzerConfig::arabic_search`] is the default preset, with
+//!   [`ArabicAnalyzerConfig::lucene_compatible`] and
+//!   [`ArabicAnalyzerConfig::minimal`] also available.
+//! - [`ArabicAnalyzerBuilder`]: optional chainable configuration of
+//!   normalization options, stop-word lists, and the stemmer;
+//!   [`ArabicAnalyzerConfig`] holds the presets and explicit settings.
 //! - [`ArabicTokenizer`]: splits Arabic and Latin text into tokens while keeping
 //!   Arabic diacritics, tatweel, letters, and digits together according to the
 //!   Arabic rule set.
@@ -53,10 +56,10 @@
 //! ```
 //! use tantivy::schema::{Schema, TextFieldIndexing, TextOptions};
 //! use tantivy::Index;
-//! use tantivy_arabic_analyzer::ArabicAnalyzer;
+//! use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
 //! use tantivy_tokenizer_api::TokenStream;
 //!
-//! let mut analyzer = ArabicAnalyzer::default();
+//! let mut analyzer = ArabicAnalyzer::new(ArabicAnalyzerConfig::default());
 //! let tokens = {
 //!     let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
 //!     let mut tokens = Vec::new();
@@ -75,7 +78,9 @@
 //!         .set_indexing_options(TextFieldIndexing::default().set_tokenizer("arabic")),
 //! );
 //! let index = Index::create_in_ram(schema_builder.build());
-//! index.tokenizers().register("arabic", analyzer);
+//! index
+//!     .tokenizers()
+//!     .register("arabic", ArabicAnalyzer::new(ArabicAnalyzerConfig::default()));
 //! ```
 //!
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy

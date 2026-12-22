@@ -47,9 +47,10 @@ use crate::stopwords::{LUCENE_AR_STOPWORDS, StopWordFilter};
 ///
 /// Use [`ArabicAnalyzerConfig::lucene_compatible`] for the 88-word normalized
 /// Lucene stop list, or [`ArabicAnalyzerConfig::minimal`] for tokenization
-/// only. A config can be turned into an analyzer with
-/// [`ArabicAnalyzer::from_config`](crate::ArabicAnalyzer::from_config) or
-/// passed to the builder through
+/// only. Pass a config directly to
+/// [`ArabicAnalyzer::new`](crate::ArabicAnalyzer::new); the optional
+/// [`ArabicAnalyzerBuilder`](crate::ArabicAnalyzerBuilder) can also be started
+/// from a config with
 /// [`ArabicAnalyzerBuilder::from_config`](crate::ArabicAnalyzerBuilder::from_config).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArabicAnalyzerConfig {

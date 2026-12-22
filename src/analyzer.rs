@@ -7,12 +7,14 @@
 //! `index.tokenizers().register("arabic", analyzer)` and used by Tantivy's
 //! indexing and query pipelines.
 //!
-//! The analyzer is cheap to clone and is `Send + Sync + 'static`. It can be
-//! built from a preset with [`ArabicAnalyzer::default`],
-//! [`ArabicAnalyzer::arabic_search`], [`ArabicAnalyzer::lucene_compatible`], or
-//! [`ArabicAnalyzer::minimal`], from an [`ArabicAnalyzerConfig`] with
-//! [`ArabicAnalyzer::from_config`], or step by step with
-//! [`ArabicAnalyzer::builder`].
+//! The analyzer is cheap to clone and is `Send + Sync + 'static`. The primary
+//! entry point is [`ArabicAnalyzer::new`], which takes an
+//! [`ArabicAnalyzerConfig`] directly (for example
+//! `ArabicAnalyzer::new(ArabicAnalyzerConfig::default())`). [`ArabicAnalyzer`]
+//! also offers [`Default`] plus convenience constructors
+//! [`ArabicAnalyzer::arabic_search`], [`ArabicAnalyzer::lucene_compatible`], and
+//! [`ArabicAnalyzer::minimal`]; [`ArabicAnalyzerBuilder`] is an optional
+//! chainable alternative.
 //!
 //! # Example
 //!
@@ -159,44 +161,54 @@ pub struct ArabicAnalyzer {
 
 impl Default for ArabicAnalyzer {
     fn default() -> Self {
-        Self::new()
+        Self::new(ArabicAnalyzerConfig::default())
     }
 }
 
 impl ArabicAnalyzer {
-    /// Creates an analyzer with the default [`ArabicAnalyzerConfig`], which is
-    /// the `arabic_search` preset.
-    pub fn new() -> Self {
-        Self::from_config(ArabicAnalyzerConfig::default())
+    /// Creates an analyzer from `config`.
+    ///
+    /// This is the primary entry point. [`ArabicAnalyzerConfig`] is a public
+    /// struct with a [`Default`] implementation (`arabic_search`), presets, and
+    /// public fields, so callers can pass a config directly without going
+    /// through a builder:
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+    ///
+    /// let analyzer = ArabicAnalyzer::new(ArabicAnalyzerConfig::default());
+    /// assert!(analyzer.config().normalize);
+    ///
+    /// let lucene = ArabicAnalyzer::new(ArabicAnalyzerConfig::lucene_compatible());
+    /// assert_eq!(lucene.config().stopwords.custom_stopword_count(), 88);
+    /// ```
+    pub fn new(config: ArabicAnalyzerConfig) -> Self {
+        let pipeline = build_pipeline(&config);
+        Self { config, pipeline }
     }
 
     /// Creates an analyzer using the `arabic_search` preset.
     ///
-    /// This is the same as [`ArabicAnalyzer::new`] and
-    /// [`ArabicAnalyzer::default`].
+    /// This is the same as [`ArabicAnalyzer::default`] and
+    /// `ArabicAnalyzer::new(ArabicAnalyzerConfig::arabic_search())`.
     pub fn arabic_search() -> Self {
-        Self::from_config(ArabicAnalyzerConfig::arabic_search())
+        Self::new(ArabicAnalyzerConfig::arabic_search())
     }
 
     /// Creates an analyzer using the `lucene_compatible` preset: all
     /// normalization options, the 88-word normalized Lucene stop list, and
     /// the light stemmer.
     pub fn lucene_compatible() -> Self {
-        Self::from_config(ArabicAnalyzerConfig::lucene_compatible())
+        Self::new(ArabicAnalyzerConfig::lucene_compatible())
     }
 
     /// Creates an analyzer using the `minimal` preset: tokenization only.
     pub fn minimal() -> Self {
-        Self::from_config(ArabicAnalyzerConfig::minimal())
+        Self::new(ArabicAnalyzerConfig::minimal())
     }
 
-    /// Creates an analyzer from an explicit [`ArabicAnalyzerConfig`].
-    pub fn from_config(config: ArabicAnalyzerConfig) -> Self {
-        let pipeline = build_pipeline(&config);
-        Self { config, pipeline }
-    }
-
-    /// Creates a builder initialized with the default `arabic_search` config.
+    /// Creates an optional builder initialized with the default
+    /// `arabic_search` config.
     pub fn builder() -> ArabicAnalyzerBuilder {
         ArabicAnalyzerBuilder::new()
     }
@@ -217,7 +229,7 @@ impl ArabicAnalyzer {
 
 impl From<ArabicAnalyzerConfig> for ArabicAnalyzer {
     fn from(config: ArabicAnalyzerConfig) -> Self {
-        Self::from_config(config)
+        Self::new(config)
     }
 }
 
@@ -229,11 +241,14 @@ impl Tokenizer for ArabicAnalyzer {
     }
 }
 
-/// Builder for [`ArabicAnalyzer`].
+/// Optional builder for [`ArabicAnalyzer`].
 ///
-/// The builder starts from the default [`ArabicAnalyzerConfig::arabic_search`]
-/// preset. Every setter returns the updated builder, so calls can be chained.
-/// Use [`ArabicAnalyzerBuilder::from_config`] to start from
+/// The primary interface is [`ArabicAnalyzer::new`] with an
+/// [`ArabicAnalyzerConfig`]; this builder is available when chainable setters
+/// are more convenient. It starts from the default
+/// [`ArabicAnalyzerConfig::arabic_search`] preset. Every setter returns the
+/// updated builder, so calls can be chained. Use
+/// [`ArabicAnalyzerBuilder::from_config`] to start from
 /// [`ArabicAnalyzerConfig::lucene_compatible`],
 /// [`ArabicAnalyzerConfig::minimal`], or a customized config.
 ///
@@ -279,7 +294,7 @@ impl ArabicAnalyzerBuilder {
 
     /// Consumes the builder and builds the [`ArabicAnalyzer`].
     pub fn build(self) -> ArabicAnalyzer {
-        ArabicAnalyzer::from_config(self.config)
+        ArabicAnalyzer::new(self.config)
     }
 
     /// Enables or disables the whole normalization stage.
@@ -428,7 +443,10 @@ mod tests {
     #[test]
     fn analyzer_and_builder_defaults_match_arabic_search() {
         let expected = ArabicAnalyzerConfig::arabic_search();
-        assert_eq!(ArabicAnalyzer::new().config(), &expected);
+        assert_eq!(
+            ArabicAnalyzer::new(ArabicAnalyzerConfig::default()).config(),
+            &expected
+        );
         assert_eq!(ArabicAnalyzer::default().config(), &expected);
         assert_eq!(ArabicAnalyzer::arabic_search().config(), &expected);
         assert_eq!(ArabicAnalyzer::builder().build().config(), &expected);

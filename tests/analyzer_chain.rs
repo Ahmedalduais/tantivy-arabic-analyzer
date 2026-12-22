@@ -262,7 +262,10 @@ fn defaults_and_presets_agree_between_config_builder_and_analyzer() {
 
     assert_eq!(ArabicAnalyzerConfig::default(), arabic_search);
     assert_eq!(ArabicAnalyzer::default().config(), &arabic_search);
-    assert_eq!(ArabicAnalyzer::new().config(), &arabic_search);
+    assert_eq!(
+        ArabicAnalyzer::new(ArabicAnalyzerConfig::default()).config(),
+        &arabic_search
+    );
     assert_eq!(ArabicAnalyzer::builder().build().config(), &arabic_search);
     assert_eq!(
         ArabicAnalyzer::builder()
@@ -280,10 +283,7 @@ fn defaults_and_presets_agree_between_config_builder_and_analyzer() {
             .config(),
         &arabic_search
     );
-    assert_eq!(
-        ArabicAnalyzer::from_config(lucene.clone()).config(),
-        &lucene
-    );
+    assert_eq!(ArabicAnalyzer::new(lucene.clone()).config(), &lucene);
     let builder: ArabicAnalyzerBuilder = lucene.clone().into();
     assert_eq!(builder.build().config(), &lucene);
     let mut builder_minimal = ArabicAnalyzer::builder()
@@ -294,7 +294,7 @@ fn defaults_and_presets_agree_between_config_builder_and_analyzer() {
     assert!(!builder_minimal.config().normalize);
     assert!(!builder_minimal.config().stopwords.is_enabled());
     assert_eq!(builder_minimal.config().stemmer, None);
-    let mut preset_minimal = ArabicAnalyzer::from_config(minimal.clone());
+    let mut preset_minimal = ArabicAnalyzer::new(minimal.clone());
     assert_eq!(preset_minimal.config(), &minimal);
     for input in ["والكتابُ في المكتبةِ", "كَتَبَ،", "Hello ١٢٣", "من في على"]
     {
