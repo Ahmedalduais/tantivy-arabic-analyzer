@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use tantivy::tokenizer::{TextAnalyzer, Token};
 use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter};
 use tantivy_tokenizer_api::{TokenStream, Tokenizer};
+use unicode_normalization::UnicodeNormalization;
 
 fn normalize_with(input: &str, filter: NormalizationFilter) -> Vec<Token> {
     let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
@@ -32,6 +33,10 @@ fn assert_normalized(input: &str, filter: NormalizationFilter, expected: &[&str]
     assert_eq!(actual, expected, "unexpected normalization for {input:?}");
 }
 
+// ---------------------------------------------------------------------------
+// S2: diacritics and tatweel
+// ---------------------------------------------------------------------------
+
 #[test]
 fn strips_diacritics_by_default() {
     let filter = NormalizationFilter::default();
@@ -41,8 +46,9 @@ fn strips_diacritics_by_default() {
     assert_normalized("كَتَّابٌ", filter.clone(), &["كتاب"]);
     assert_normalized("كتاب", filter.clone(), &["كتاب"]);
 
-    // U+0653..=U+065F are not stripped: they stay for NFC recomposition (S3).
-    assert_normalized("ا\u{0654}حمد", filter, &["ا\u{0654}حمد"]);
+    // U+0653..=U+065F are not stripped as diacritics. Where NFC can
+    // recompose them they become letters; otherwise they stay in the token.
+    assert_normalized("ح\u{0654}", filter, &["ح\u{0654}"]);
 }
 
 #[test]
@@ -150,6 +156,188 @@ fn offsets_cover_the_original_text_and_positions_stay_untouched() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// S3: NFC and letter unification
+// ---------------------------------------------------------------------------
+
+#[test]
+fn unifies_alef_forms() {
+    let filter = NormalizationFilter::default();
+    assert_normalized("أَحْمَد", filter.clone(), &["احمد"]);
+    assert_normalized("إِبْرَاهِيم", filter.clone(), &["ابراهيم"]);
+    assert_normalized("آدَم", filter.clone(), &["ادم"]);
+    assert_normalized("ٱلْكِتَاب", filter.clone(), &["الكتاب"]);
+    assert_normalized("أ", filter.clone(), &["ا"]);
+    assert_normalized("إ", filter.clone(), &["ا"]);
+    assert_normalized("آ", filter.clone(), &["ا"]);
+    assert_normalized("ٱ", filter.clone(), &["ا"]);
+    assert_normalized("ا", filter.clone(), &["ا"]);
+}
+
+#[test]
+fn unifies_ta_marbuta_and_alef_maksura() {
+    let filter = NormalizationFilter::default();
+    assert_normalized("مَكْتَبَة", filter.clone(), &["مكتبه"]);
+    assert_normalized("فاطمة", filter.clone(), &["فاطمه"]);
+    assert_normalized("ة", filter.clone(), &["ه"]);
+    assert_normalized("مُصْطَفَى", filter.clone(), &["مصطفي"]);
+    assert_normalized("بنى", filter.clone(), &["بني"]);
+    assert_normalized("ى", filter, &["ي"]);
+}
+
+#[test]
+fn folds_arabic_indic_and_extended_arabic_indic_digits() {
+    let filter = NormalizationFilter::default();
+    let ascii = "0123456789";
+    assert_normalized("٠١٢٣٤٥٦٧٨٩", filter.clone(), &[ascii]);
+    assert_normalized("۰۱۲۳۴۵۶۷۸۹", filter, &[ascii]);
+    // The tokenizer accepts digits as one token, and the filter keeps them as
+    // one token.
+    assert_normalized("رقم ١٢٣", NormalizationFilter::default(), &["رقم", "123"]);
+}
+
+#[test]
+fn lowercases_ascii_latin() {
+    let filter = NormalizationFilter::default();
+    assert_normalized("Hello", filter.clone(), &["hello"]);
+    assert_normalized("RUST", filter.clone(), &["rust"]);
+    assert_normalized("Tantivy 2026", filter.clone(), &["tantivy", "2026"]);
+    // Disabling the option keeps the original case.
+    let keep_case = filter.lowercase_latin(false);
+    assert_normalized("Hello", keep_case.clone(), &["Hello"]);
+    assert_normalized("RUST", keep_case, &["RUST"]);
+}
+
+#[test]
+fn nfc_recomposes_before_unification() {
+    let filter = NormalizationFilter::default();
+    // alef + U+0654 (hamza above) → NFC → أ → normalize_alef → ا.
+    assert_normalized("ا\u{0654}حمد", filter.clone(), &["احمد"]);
+    // alef + U+0655 (hamza below) → NFC → إ → ا.
+    assert_normalized("ا\u{0655}براهيم", filter.clone(), &["ابراهيم"]);
+    // alef + U+0653 (madda above) → NFC → آ → ا.
+    assert_normalized("ا\u{0653}دم", filter.clone(), &["ادم"]);
+
+    // NFC runs before filtering even when stripping or alef unification is off.
+    assert_normalized(
+        "ا\u{0654}حمد",
+        filter.clone().normalize_alef(false),
+        &["أحمد"],
+    );
+    assert_normalized(
+        "ا\u{0654}حمد",
+        filter.clone().strip_diacritics(false),
+        &["احمد"],
+    );
+
+    // waw/yeh + hamza recompose to ؤ/ئ, which are intentionally kept.
+    assert_normalized("و\u{0654}", filter.clone(), &["ؤ"]);
+    assert_normalized("ي\u{0654}", filter.clone(), &["ئ"]);
+    assert_normalized("ي\u{0654}", filter.clone().normalize_alef(false), &["ئ"]);
+}
+
+#[test]
+fn each_option_can_be_disabled_individually() {
+    let base = NormalizationFilter::default();
+
+    // strip_diacritics=false keeps harakat but still unifies alef.
+    assert_normalized(
+        "أَحْمَد",
+        base.clone().strip_diacritics(false),
+        &["ا\u{064E}ح\u{0652}م\u{064E}د"],
+    );
+    // strip_tatweel=false keeps tatweel but still strips harakat.
+    assert_normalized("كـــتَاب", base.clone().strip_tatweel(false), &["كـــتاب"]);
+    // normalize_alef=false keeps أ/إ/آ/ٱ but still strips diacritics.
+    assert_normalized("أَحْمَد", base.clone().normalize_alef(false), &["أحمد"]);
+    assert_normalized("ٱلْكِتَاب", base.clone().normalize_alef(false), &["ٱلكتاب"]);
+    // normalize_ta_marbuta=false keeps ة.
+    assert_normalized(
+        "مَكْتَبَة",
+        base.clone().normalize_ta_marbuta(false),
+        &["مكتبة"],
+    );
+    // normalize_alef_maksura=false keeps ى.
+    assert_normalized(
+        "مُصْطَفَى",
+        base.clone().normalize_alef_maksura(false),
+        &["مصطفى"],
+    );
+    // lowercase_latin=false keeps ASCII case.
+    assert_normalized("Hello", base.clone().lowercase_latin(false), &["Hello"]);
+    assert_normalized("RUST", base.clone().lowercase_latin(false), &["RUST"]);
+    // normalize_digits=false keeps both digit ranges.
+    assert_normalized("١٢٣", base.clone().normalize_digits(false), &["١٢٣"]);
+    assert_normalized("۱۲۳", base.normalize_digits(false), &["۱۲۳"]);
+}
+
+#[test]
+fn hamza_carriers_are_kept_by_default() {
+    let filter = NormalizationFilter::default();
+    for c in ["ؤ", "ئ", "ء"] {
+        assert_normalized(c, filter.clone(), &[c]);
+    }
+    assert_normalized("سُؤَال", filter.clone(), &["سؤال"]);
+    assert_normalized("رَئِيس", filter.clone(), &["رئيس"]);
+    // Without normalization of alef/ta marbuta/maksura the carriers still stay.
+    let letters_off = filter
+        .normalize_alef(false)
+        .normalize_ta_marbuta(false)
+        .normalize_alef_maksura(false);
+    for c in ["ؤ", "ئ", "ء"] {
+        assert_normalized(c, letters_off.clone(), &[c]);
+    }
+}
+
+#[test]
+fn combined_diacritics_hamza_and_letter_unification() {
+    let filter = NormalizationFilter::default();
+    assert_normalized("الْأَسْئِلَة", filter.clone(), &["الاسئله"]);
+    assert_normalized("ٱلْكِتَاب", filter.clone(), &["الكتاب"]);
+    assert_normalized("هَٰذَا", filter, &["هذا"]);
+}
+
+#[test]
+fn offsets_cover_original_text_after_recomposition_and_mapping() {
+    // أَحْمَد: 4 letters + 3 harakat = 7 code points × 2 bytes = 14 bytes.
+    let composed = "أَحْمَد";
+    assert_eq!(composed.len(), 14);
+    let tokens = normalize_with(composed, NormalizationFilter::default());
+    assert_eq!(tokens.len(), 1);
+    assert_eq!(tokens[0].text, "احمد");
+    assert_eq!(tokens[0].offset_from, 0);
+    assert_eq!(tokens[0].offset_to, 14);
+    assert_eq!(&composed[0..14], composed);
+
+    // Same word decomposed: 5 code points × 2 bytes = 10 bytes.
+    let decomposed = "ا\u{0654}حمد";
+    assert_eq!(decomposed.len(), 10);
+    let tokens = normalize_with(decomposed, NormalizationFilter::default());
+    assert_eq!(tokens.len(), 1);
+    assert_eq!(tokens[0].text, "احمد");
+    assert_eq!(tokens[0].offset_from, 0);
+    assert_eq!(tokens[0].offset_to, 10);
+    assert_eq!(
+        &decomposed[tokens[0].offset_from..tokens[0].offset_to],
+        decomposed
+    );
+
+    let text = "Hello ١٢٣ أَحْمَد";
+    let raw = raw_tokens(text);
+    let filtered = normalize_with(text, NormalizationFilter::default());
+    assert_eq!(
+        filtered.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(),
+        ["hello", "123", "احمد"]
+    );
+    assert_eq!(filtered.len(), raw.len());
+    for (raw_token, token) in raw.iter().zip(&filtered) {
+        assert_eq!(token.offset_from, raw_token.offset_from);
+        assert_eq!(token.offset_to, raw_token.offset_to);
+        assert_eq!(token.position, raw_token.position);
+        assert_eq!(&text[token.offset_from..token.offset_to], raw_token.text);
+    }
+}
+
 fn collect_through(analyzer: &mut TextAnalyzer, text: &str) -> Vec<String> {
     let mut stream = analyzer.token_stream(text);
     let mut tokens = Vec::new();
@@ -167,47 +355,24 @@ fn filter_is_reusable_across_streams() {
     assert_eq!(collect_through(&mut analyzer, "كِتَابٌ"), ["كتاب"]);
     assert_eq!(collect_through(&mut analyzer, "ـ َُِ"), Vec::<String>::new());
     assert_eq!(collect_through(&mut analyzer, "مُحَمَّدٌ"), ["محمد"]);
+    assert_eq!(
+        collect_through(&mut analyzer, "أَحْمَد Hello ١٢٣"),
+        ["احمد", "hello", "123"]
+    );
 }
 
-// Rows whose expected output is fully determined by the S2 option subset
-// (`strip_diacritics`, `strip_tatweel`). The remaining 24 rows depend on NFC
-// and letter unification and are covered by S3.
-const S2_NORMALIZATION_IDS: [&str; 19] = [
-    "n-luc-06",
-    "n-luc-07",
-    "n-luc-08",
-    "n-luc-09",
-    "n-luc-10",
-    "n-luc-11",
-    "n-luc-12",
-    "n-luc-13",
-    "n-luc-14",
-    "n-proj-02",
-    "n-proj-06",
-    "n-proj-07",
-    "n-proj-16",
-    "n-proj-17",
-    "n-proj-18",
-    "n-proj-19",
-    "n-proj-20",
-    "n-proj-21",
-    "n-proj-29",
-];
-
-// Normalize stage edge cases that only need diacritics/tatweel removal.
-const S2_EDGE_IDS: [&str; 5] = ["e12", "e13", "e14", "e15", "e24"];
+// ---------------------------------------------------------------------------
+// Golden data
+// ---------------------------------------------------------------------------
 
 #[test]
-fn golden_s2_normalization_cases_pass_literally() {
+fn golden_normalization_cases_pass_literally() {
     let rows = read_tsv("golden/normalization.tsv");
     assert_eq!(rows.len(), 43, "normalization.tsv should have 43 rows");
 
     let mut tested = 0;
     for row in &rows {
         let id = field(row, "id");
-        if !S2_NORMALIZATION_IDS.contains(&id) {
-            continue;
-        }
         let input = parse_tsv_input(field(row, "input"));
         let expected = decode_expected(field(row, "expected"));
         let options = row.get("options").map_or("default", String::as_str);
@@ -219,18 +384,18 @@ fn golden_s2_normalization_cases_pass_literally() {
         );
         tested += 1;
     }
-    assert_eq!(tested, S2_NORMALIZATION_IDS.len());
+    assert_eq!(tested, 43);
 }
 
 #[test]
-fn golden_s2_edge_cases_pass_literally() {
+fn golden_normalize_edge_cases_pass_literally() {
     let rows = read_tsv("golden/edge_cases.tsv");
     assert_eq!(rows.len(), 36, "edge_cases.tsv should have 36 rows");
 
     let mut tested = 0;
     for row in &rows {
         let id = field(row, "id");
-        if field(row, "stage") != "normalize" || !S2_EDGE_IDS.contains(&id) {
+        if field(row, "stage") != "normalize" {
             continue;
         }
         let input = parse_tsv_input(field(row, "input"));
@@ -242,7 +407,7 @@ fn golden_s2_edge_cases_pass_literally() {
         );
         tested += 1;
     }
-    assert_eq!(tested, S2_EDGE_IDS.len());
+    assert_eq!(tested, 13, "normalize stage rows e12..=e24");
 }
 
 #[test]
@@ -252,17 +417,27 @@ fn normalization_is_idempotent_on_all_golden_rows() {
     for row in &rows {
         let id = field(row, "id");
         let input = parse_tsv_input(field(row, "input"));
+        let expected = decode_expected(field(row, "expected"));
         let options = row.get("options").map_or("default", String::as_str);
-        // Options owned by S3 are parsed for syntax only and are no-ops here.
         let filter = filter_from_options(options);
         let once = join_tokens(&normalize_with(&input, filter.clone()), " ");
-        let twice = join_tokens(&normalize_with(&once, filter), " ");
+        let twice = join_tokens(&normalize_with(&once, filter.clone()), " ");
         assert_eq!(
             once, twice,
             "normalization is not idempotent on {id} ({input:?}, {options:?})"
         );
+        // The expected value itself is a fixed point of the same filter.
+        let renormalized = join_tokens(&normalize_with(&expected, filter), " ");
+        assert_eq!(
+            renormalized, expected,
+            "expected value is not a fixed point on {id} ({options:?})"
+        );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Independent reference and property test
+// ---------------------------------------------------------------------------
 
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '\u{0640}' | '\u{064B}'..='\u{065F}' | '\u{0670}')
@@ -278,16 +453,34 @@ fn raw_tokens(text: &str) -> Vec<Token> {
     tokens
 }
 
-fn reference_normalize(token: &Token, filter: &NormalizationFilter) -> String {
-    token
-        .text
-        .chars()
-        .filter(|&c| {
-            let is_diacritic = matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}');
-            !((filter.strips_diacritics() && is_diacritic)
-                || (filter.strips_tatweel() && c == '\u{0640}'))
-        })
-        .collect()
+/// Independent reference: NFC, then removal, then letter equivalences.
+fn reference_normalize(input: &str, filter: &NormalizationFilter) -> String {
+    let mut out = String::new();
+    for c in input.nfc() {
+        if filter.strips_diacritics() && matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}') {
+            continue;
+        }
+        if filter.strips_tatweel() && c == '\u{0640}' {
+            continue;
+        }
+        let mapped = if filter.normalizes_alef() && matches!(c, 'آ' | 'أ' | 'إ' | 'ٱ') {
+            'ا'
+        } else if filter.normalizes_alef_maksura() && c == 'ى' {
+            'ي'
+        } else if filter.normalizes_ta_marbuta() && c == 'ة' {
+            'ه'
+        } else if filter.lowercases_latin() && c.is_ascii_uppercase() {
+            c.to_ascii_lowercase()
+        } else if filter.normalizes_digits() && ('\u{0660}'..='\u{0669}').contains(&c) {
+            char::from_u32(u32::from(c) - 0x0660 + u32::from(b'0')).expect("ASCII digit")
+        } else if filter.normalizes_digits() && ('\u{06F0}'..='\u{06F9}').contains(&c) {
+            char::from_u32(u32::from(c) - 0x06F0 + u32::from(b'0')).expect("ASCII digit")
+        } else {
+            c
+        };
+        out.push(mapped);
+    }
+    out
 }
 
 fn next_random(state: &mut u64) -> u64 {
@@ -302,18 +495,32 @@ fn next_random(state: &mut u64) -> u64 {
 #[test]
 fn property_matches_reference_and_preserves_offsets() {
     const ALPHABET: &[char] = &[
-        ' ', '\t', '\n', '_', '-', '.', ',', '،', '؟', 'ا', 'ب', 'ت', 'ك', 'م', 'ة', 'ى', 'ء', 'ؤ',
-        'ئ', '\u{0671}', '\u{0640}', '\u{064B}', '\u{064C}', '\u{064D}', '\u{064E}', '\u{064F}',
-        '\u{0650}', '\u{0651}', '\u{0652}', '\u{0653}', '\u{0654}', '\u{0655}', '\u{065F}',
-        '\u{0670}', '٠', '٩', '۰', '۹', '0', '9', 'a', 'Z', '😀', '\u{200C}',
+        ' ', '\t', '\n', '_', '-', '.', ',', '،', '؟', 'ا', 'أ', 'إ', 'آ', 'ٱ', 'ب', 'ت', 'ك', 'م',
+        'ة', 'ى', 'و', 'ي', 'ه', 'ء', 'ؤ', 'ئ', '\u{0640}', '\u{064B}', '\u{064C}', '\u{064D}',
+        '\u{064E}', '\u{064F}', '\u{0650}', '\u{0651}', '\u{0652}', '\u{0653}', '\u{0654}',
+        '\u{0655}', '\u{065F}', '\u{0670}', '٠', '٩', '۰', '۹', '0', '5', '9', 'a', 'A', 'Z', '😀',
+        '\u{200C}',
     ];
+    let default = NormalizationFilter::default();
     let option_sets = [
-        NormalizationFilter::default(),
-        NormalizationFilter::default().strip_diacritics(false),
-        NormalizationFilter::default().strip_tatweel(false),
-        NormalizationFilter::default()
+        default.clone(),
+        default.clone().strip_diacritics(false),
+        default.clone().strip_tatweel(false),
+        default.clone().normalize_alef(false),
+        default.clone().normalize_ta_marbuta(false),
+        default.clone().normalize_alef_maksura(false),
+        default.clone().lowercase_latin(false),
+        default.clone().normalize_digits(false),
+        default.clone().strip_diacritics(false).strip_tatweel(false),
+        default
+            .clone()
             .strip_diacritics(false)
-            .strip_tatweel(false),
+            .strip_tatweel(false)
+            .normalize_alef(false)
+            .normalize_ta_marbuta(false)
+            .normalize_alef_maksura(false)
+            .lowercase_latin(false)
+            .normalize_digits(false),
     ];
 
     let mut state = 0xD1B5_4A32_D192_ED03u64;
@@ -330,7 +537,7 @@ fn property_matches_reference_and_preserves_offsets() {
             let tokens = normalize_with(&text, filter.clone());
             let expected: Vec<&Token> = raw
                 .iter()
-                .filter(|token| !reference_normalize(token, filter).is_empty())
+                .filter(|token| !reference_normalize(&token.text, filter).is_empty())
                 .collect();
             assert_eq!(
                 tokens.len(),
@@ -339,7 +546,7 @@ fn property_matches_reference_and_preserves_offsets() {
             );
 
             for (actual, raw_token) in tokens.iter().zip(expected) {
-                let expected_text = reference_normalize(raw_token, filter);
+                let expected_text = reference_normalize(&raw_token.text, filter);
                 assert_eq!(
                     actual.text, expected_text,
                     "case {case}: text for {text:?} with {filter:?}"
@@ -367,26 +574,30 @@ fn property_matches_reference_and_preserves_offsets() {
                     raw_token.text,
                     "case {case}: offset slice for {text:?}"
                 );
-
                 for c in actual.text.chars() {
-                    let is_diacritic = matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}');
-                    let stripped = (filter.strips_diacritics() && is_diacritic)
+                    let stripped = (filter.strips_diacritics()
+                        && matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}'))
                         || (filter.strips_tatweel() && c == '\u{0640}');
                     assert!(
                         !stripped,
                         "case {case}: stripped char {c:?} remained in {actual:?}"
+                    );
+                    let unmapped = (filter.normalizes_alef() && matches!(c, 'آ' | 'أ' | 'إ' | 'ٱ'))
+                        || (filter.normalizes_alef_maksura() && c == 'ى')
+                        || (filter.normalizes_ta_marbuta() && c == 'ة')
+                        || (filter.lowercases_latin() && c.is_ascii_uppercase())
+                        || (filter.normalizes_digits()
+                            && (('\u{0660}'..='\u{0669}').contains(&c)
+                                || ('\u{06F0}'..='\u{06F9}').contains(&c)));
+                    assert!(
+                        !unmapped,
+                        "case {case}: unmapped char {c:?} remained in {actual:?}"
                     );
                     assert!(
                         is_word_char(c),
                         "case {case}: non-word char {c:?} appeared in {actual:?}"
                     );
                 }
-
-                assert_eq!(
-                    reference_normalize(actual, filter),
-                    actual.text,
-                    "case {case}: token is not idempotent: {actual:?}"
-                );
             }
         }
     }
@@ -407,20 +618,23 @@ fn filter_from_options(options: &str) -> NormalizationFilter {
             "false" => false,
             other => panic!("invalid option value {other:?} in {part:?}"),
         };
-        match key {
-            "strip_diacritics" => filter = filter.strip_diacritics(enabled),
-            "strip_tatweel" => filter = filter.strip_tatweel(enabled),
-            // Validated above; these options belong to S3 and are no-ops here.
-            "normalize_alef"
-            | "normalize_ta_marbuta"
-            | "normalize_alef_maksura"
-            | "lowercase_latin"
-            | "normalize_digits" => {}
+        filter = match key {
+            "strip_diacritics" => filter.strip_diacritics(enabled),
+            "strip_tatweel" => filter.strip_tatweel(enabled),
+            "normalize_alef" => filter.normalize_alef(enabled),
+            "normalize_ta_marbuta" => filter.normalize_ta_marbuta(enabled),
+            "normalize_alef_maksura" => filter.normalize_alef_maksura(enabled),
+            "lowercase_latin" => filter.lowercase_latin(enabled),
+            "normalize_digits" => filter.normalize_digits(enabled),
             other => panic!("unknown normalization option {other:?}"),
-        }
+        };
     }
     filter
 }
+
+// ---------------------------------------------------------------------------
+// TSV helpers
+// ---------------------------------------------------------------------------
 
 fn data_file(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -1,4 +1,5 @@
-//! Show `NormalizationFilter` (diacritics and tatweel removal) on 20 words.
+//! Show `NormalizationFilter` (NFC, diacritics, tatweel, and letter
+//! equivalences) on 20 words, plus one table of disabled-option cases.
 //!
 //! Run with:
 //!
@@ -11,24 +12,25 @@ use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter};
 use tantivy_tokenizer_api::TokenStream;
 
 const WORDS: [&str; 20] = [
-    "كِتَاب",
-    "مُحَمَّد",
+    "أَحْمَد",
+    "إِبْرَاهِيم",
+    "آدَم",
+    "ٱلْكِتَاب",
+    "مَكْتَبَة",
+    "مُصْطَفَى",
+    "الْأَسْئِلَة",
     "هَٰذَا",
+    "كِتَاب",
     "كـــتاب",
-    "ـكتابـ",
     "روبرـــــت",
-    "مَبنا",
-    "علِي",
-    "بُوات",
-    "ولداً",
-    "ولدٍ",
-    "ولدٌ",
-    "نلْسون",
-    "هتميّ",
-    "كَتَّابٌ",
-    "عَلِيٌّ",
-    "الشَّمْسُ",
-    "الْقَمَرُ",
+    "٠١٢٣٤٥٦٧٨٩",
+    "۰۱۲۳۴۵۶۷۸۹",
+    "Hello",
+    "RUST",
+    // Decomposed alef + hamza above: NFC recomposes it to أ, then maps to ا.
+    "ا\u{0654}حمد",
+    "سُؤَال",
+    "رَئِيس",
     "َُِ",
     "ـ",
 ];
@@ -42,21 +44,72 @@ fn normalize_word(analyzer: &mut TextAnalyzer, word: &str) -> Vec<String> {
     tokens
 }
 
+fn render(tokens: &[String]) -> String {
+    if tokens.is_empty() {
+        "(dropped: empty after normalization)".to_owned()
+    } else {
+        tokens.join(" | ")
+    }
+}
+
 fn main() {
     let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
         .filter(NormalizationFilter::default())
         .build();
 
-    println!("NormalizationFilter (strip_diacritics=true, strip_tatweel=true)\n");
+    println!("NormalizationFilter (all options enabled by default)\n");
     println!("{:<4} {:<20} normalized", "#", "input");
-    println!("{}", "-".repeat(60));
+    println!("{}", "-".repeat(64));
     for (index, word) in WORDS.iter().enumerate() {
         let tokens = normalize_word(&mut analyzer, word);
-        let rendered = if tokens.is_empty() {
-            "(dropped: empty after normalization)".to_owned()
-        } else {
-            tokens.join(" | ")
-        };
-        println!("{:<4} {:<20} {}", index + 1, word, rendered);
+        println!("{:<4} {:<20} {}", index + 1, word, render(&tokens));
+    }
+
+    println!("\nDisabling one option at a time\n");
+    println!("{:<22} {:<16} normalized", "option=false", "input");
+    println!("{}", "-".repeat(64));
+    let cases: [(&str, &str, NormalizationFilter); 7] = [
+        (
+            "strip_diacritics",
+            "كِتَاب",
+            NormalizationFilter::default().strip_diacritics(false),
+        ),
+        (
+            "strip_tatweel",
+            "كـــتاب",
+            NormalizationFilter::default().strip_tatweel(false),
+        ),
+        (
+            "normalize_alef",
+            "أَحْمَد",
+            NormalizationFilter::default().normalize_alef(false),
+        ),
+        (
+            "normalize_ta_marbuta",
+            "فاطمة",
+            NormalizationFilter::default().normalize_ta_marbuta(false),
+        ),
+        (
+            "normalize_alef_maksura",
+            "بنى",
+            NormalizationFilter::default().normalize_alef_maksura(false),
+        ),
+        (
+            "lowercase_latin",
+            "Hello",
+            NormalizationFilter::default().lowercase_latin(false),
+        ),
+        (
+            "normalize_digits",
+            "١٢٣",
+            NormalizationFilter::default().normalize_digits(false),
+        ),
+    ];
+    for (option, word, filter) in cases {
+        let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
+            .filter(filter)
+            .build();
+        let tokens = normalize_word(&mut analyzer, word);
+        println!("{:<22} {:<16} {}", option, word, render(&tokens));
     }
 }

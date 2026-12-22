@@ -11,9 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ArabicTokenizer`, an Arabic-aware Tantivy tokenizer that keeps diacritics,
   tatweel, letters, and digits inside tokens and reports byte offsets.
-- `NormalizationFilter`, a Tantivy token filter that removes Arabic diacritics
-  (`U+064B`–`U+0652`, `U+0670`) and tatweel (`U+0640`) while keeping original
-  byte offsets and positions; tokens that become empty are dropped.
+- `NormalizationFilter`, a Tantivy token filter that applies NFC, removes Arabic
+  diacritics (`U+064B`–`U+0652`, `U+0670`) and tatweel (`U+0640`), and unifies
+  alef forms (`آ أ إ ٱ`), ta marbuta (`ة`), alef maksura (`ى`), Arabic-Indic
+  digits, and ASCII Latin case. Original byte offsets and positions are kept;
+  tokens that become empty are dropped. Every step is configurable except NFC,
+  which always runs first. See `compare_lucene_normalization` for the
+  documented differences from Lucene's `ArabicNormalizer` (all 14 Lucene
+  normalization pairs match; U+0671, U+0670, digits, Latin case, and NFC are
+  documented extensions).
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.

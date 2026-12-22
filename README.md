@@ -3,11 +3,11 @@
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** early development (v0.0.1). `ArabicTokenizer` and the diacritics /
-> tatweel stage of `NormalizationFilter` are implemented. Letter unifications
-> and NFC, stop-word filtering, stemming, `ArabicAnalyzer`, and the optional
-> Snowball stemmer are planned for v0.1.0. The crate has not been published to
-> crates.io.
+> **Status:** early development (v0.0.1). `ArabicTokenizer` is implemented, and
+> `NormalizationFilter` covers NFC, diacritics and tatweel removal, and letter
+> equivalences. Stop-word filtering, stemming, `ArabicAnalyzer`, and the
+> optional Snowball stemmer are planned for v0.1.0. The crate has not been
+> published to crates.io.
 
 ## Usage
 
@@ -40,21 +40,50 @@ use tantivy_tokenizer_api::TokenStream;
 let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
     .filter(NormalizationFilter::default())
     .build();
-let mut stream = analyzer.token_stream("الكتابُ في المكتبةِ");
+let mut stream = analyzer.token_stream("الْأَسْئِلَةُ في المَكْتَبَةِ");
 let mut tokens = Vec::new();
 while let Some(token) = stream.next() {
     tokens.push(token.text.clone());
 }
-assert_eq!(tokens, ["الكتاب", "في", "المكتبة"]);
+assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
 ```
 
-`NormalizationFilter` removes Arabic diacritics (`U+064B`–`U+0652`, including
-the superscript alef `U+0670`) and tatweel (`U+0640`) from each token.
-`offset_from`, `offset_to`, `position`, and `position_length` are left
-unchanged, so offsets keep pointing into the original text, and tokens that
-become empty (such as a standalone tatweel or a harakat-only token) are
-dropped. Both steps are enabled by default and can be toggled independently
-with `.strip_diacritics(false)` and `.strip_tatweel(false)`.
+`NormalizationFilter` normalizes each token in this order:
+
+1. NFC recomposition (always on), so decomposed forms such as `ا` + `U+0654`
+   become `أ` before anything else runs.
+2. Remove Arabic diacritics `U+064B`–`U+0652` and the superscript alef `U+0670`
+   (`strip_diacritics`).
+3. Remove tatweel `U+0640` (`strip_tatweel`).
+4. Map `آ`, `أ`, `إ`, and `ٱ` to `ا` (`normalize_alef`).
+5. Map ta marbuta `ة` to `ه` (`normalize_ta_marbuta`).
+6. Map alef maksura `ى` to `ي` (`normalize_alef_maksura`).
+7. Lowercase ASCII Latin `A`–`Z` (`lowercase_latin`).
+8. Fold Arabic-Indic `٠`–`٩` (`U+0660`–`U+0669`) and Extended Arabic-Indic
+   `۰`–`۹` (`U+06F0`–`U+06F9`) digits to ASCII `0`–`9` (`normalize_digits`).
+
+All seven options are enabled by default and can be toggled independently with
+builder methods such as `.normalize_alef(false)` or `.strip_diacritics(false)`.
+Hamza carriers `ؤ`, `ئ`, and `ء` are intentionally kept. `offset_from`,
+`offset_to`, `position`, and `position_length` are left unchanged, so offsets
+keep pointing into the original text, and tokens that become empty (such as a
+standalone tatweel or a harakat-only token) are dropped.
+
+### Comparison with Lucene's `ArabicNormalizer`
+
+`cargo run --example compare_lucene_normalization` reports 14/14 matches on
+Lucene's `TestArabicNormalizationFilter` pairs. The remaining differences are
+intentional project extensions:
+
+| Input | Ours | Lucene | Why |
+|---|---|---|---|
+| `ٱلْكِتَاب` | `الكتاب` | `ٱلكتاب` | `ٱ` (`U+0671`) → `ا` |
+| `هَٰذَا` | `هذا` | `هٰذا` | superscript alef `U+0670` removed |
+| `٠١٢٣٤٥٦٧٨٩` / `۰۱۲۳۴۵۶۷۸۹` | `0123456789` | unchanged | Arabic-Indic digits folded to ASCII |
+| `Hello` | `hello` | `Hello` | ASCII Latin lowercased |
+| `ا` + `U+0654` + `حمد` | `احمد` | unchanged (decomposed) | NFC runs first |
+
+Both implementations keep `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`).
 
 Try it in the terminal with the test CLI:
 
@@ -66,19 +95,18 @@ cargo run -p tantivy-arabic-cli
 cargo run -p tantivy-arabic-cli -- "الكتابُ في المكتبةِ"
 ```
 
-Compare the tokenizer's output with Tantivy's `SimpleTokenizer`, or print the
-normalization table of 20 words:
+Compare the tokenizer's output with Tantivy's `SimpleTokenizer`, print the
+normalization table of 20 words, or compare normalization with Lucene's
+`ArabicNormalizer`:
 
 ```bash
 cargo run --example compare_simple_tokenizer
 cargo run --example normalize_demo
+cargo run --example compare_lucene_normalization
 ```
 
 ## Planned scope (v0.1.0)
 
-- Normalization: per-token NFC recomposition, alef / ta marbuta / alef maksura
-  unification, Arabic-Indic digit folding, and Latin lowercasing. Every
-  normalization step is configurable.
 - Stop-word filtering with a built-in default list (137 entries) and custom
   lists.
 - Light stemming modeled on Lucene's Arabic stemmer, plus optional Snowball
@@ -89,7 +117,8 @@ cargo run --example normalize_demo
 
 - `src/` — Rust crate (`tokenizer.rs` and `normalize.rs` available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
-- `examples/` — runnable examples (tokenizer comparison, normalization demo).
+- `examples/` — runnable examples (tokenizer comparison, normalization demo,
+  Lucene normalization comparison).
 - `tests/` — integration tests, including golden tokenizer and normalization vectors.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
