@@ -3,13 +3,87 @@
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** early development (v0.0.1). `ArabicTokenizer`,
-> `NormalizationFilter`, `StopWordFilter`, and `StemmerFilter` (light stemming
-> by default, plus optional Snowball stemming behind the `snowball` feature)
-> are implemented. `ArabicAnalyzer` is planned for v0.1.0. The crate has not
-> been published to crates.io.
+> **Status:** early development (v0.0.1). `ArabicAnalyzer` (builder, presets,
+> and Tantivy registration), `ArabicTokenizer`, `NormalizationFilter`,
+> `StopWordFilter`, and `StemmerFilter` (light stemming by default, plus
+> optional Snowball stemming behind the `snowball` feature) are implemented.
+> Tantivy `QueryParser` integration tests and a search example are planned for
+> v0.1.0. The crate has not been published to crates.io.
 
 ## Usage
+
+The recommended entry point is `ArabicAnalyzer`, which chains
+`ArabicTokenizer → NormalizationFilter → StopWordFilter → StemmerFilter`:
+
+```rust
+use tantivy_arabic_analyzer::ArabicAnalyzer;
+use tantivy_tokenizer_api::TokenStream;
+
+let mut analyzer = ArabicAnalyzer::default(); // arabic_search preset
+let tokens = {
+    let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
+    let mut tokens = Vec::new();
+    while let Some(token) = stream.next() {
+        tokens.push(token.text.clone());
+    }
+    tokens
+};
+assert_eq!(tokens, ["كتاب", "مكتب"]);
+```
+
+The default is the `arabic_search` preset: the normalization stage with all
+seven options enabled (including the `ة → ه` and `ى → ي` mappings, matching the
+data-package reference configuration), the embedded 442-word stop list, and the
+light stemmer. Two more presets are available:
+
+| Preset | Normalization | Stop words | Stemming |
+|---|---|---|---|
+| `ArabicAnalyzer::arabic_search()` / `default()` | all seven options | 442 default words | light |
+| `ArabicAnalyzer::lucene_compatible()` | all seven options | 88 normalized Lucene words | light |
+| `ArabicAnalyzer::minimal()` | disabled (no NFC either) | disabled | disabled |
+
+Build from a config or customize with the builder:
+
+```rust
+use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig, StemmerKind};
+
+let analyzer = ArabicAnalyzer::from_config(ArabicAnalyzerConfig::lucene_compatible());
+
+let custom = ArabicAnalyzer::builder()
+    .normalize_ta_marbuta(false)
+    .normalize_alef_maksura(false)
+    .with_default_stopwords(false)
+    .with_stemmer(StemmerKind::Light)
+    .build();
+```
+
+`ArabicAnalyzer` implements Tantivy's `Tokenizer` and is
+`Clone + Send + Sync + 'static`. Register it under a name and select that name
+in the field's text options:
+
+```rust
+use tantivy::schema::{Schema, TextFieldIndexing, TextOptions};
+use tantivy::Index;
+use tantivy_arabic_analyzer::ArabicAnalyzer;
+
+let mut schema_builder = Schema::builder();
+let _text = schema_builder.add_text_field(
+    "text",
+    TextOptions::default()
+        .set_indexing_options(TextFieldIndexing::default().set_tokenizer("arabic")),
+);
+let index = Index::create_in_ram(schema_builder.build());
+index.tokenizers().register("arabic", ArabicAnalyzer::default());
+```
+
+Run the example to see the reference sentence after each stage and under each
+preset:
+
+```bash
+cargo run --example basic
+```
+
+### Tokenizer
 
 ```rust
 use tantivy_arabic_analyzer::ArabicTokenizer;
@@ -138,6 +212,9 @@ keep their original offsets, positions, and position lengths.
 - `.with_default_stopwords(false)`: turn off the embedded default list while
   keeping custom words and the ISO setting.
 - `.with_enabled(false)`: bypass the filter completely; every token passes.
+
+The 88-word normalized Lucene list is exported as `LUCENE_AR_STOPWORDS` and is
+used by the `lucene_compatible` analyzer preset.
 
 Try the demo, which prints the paragraph before and after filtering, the number
 of removed stop words, and the ISO list on its own:
@@ -274,10 +351,11 @@ cargo run -p tantivy-arabic-cli -- "الكتابُ في المكتبةِ"
 
 Compare the tokenizer's output with Tantivy's `SimpleTokenizer`, print the
 normalization table of 20 words, compare normalization with Lucene's
-`ArabicNormalizer`, run the stop-word demo, print the light-stemming table, or
-compare light and Snowball stemming:
+`ArabicNormalizer`, run the stop-word demo, print the light-stemming table,
+compare light and Snowball stemming, or run the full analyzer demo:
 
 ```bash
+cargo run --example basic
 cargo run --example compare_simple_tokenizer
 cargo run --example normalize_demo
 cargo run --example compare_lucene_normalization
@@ -288,19 +366,22 @@ cargo run --example snowball_demo --features snowball
 
 ## Planned scope (v0.1.0)
 
-- `ArabicAnalyzer` with a builder, presets, and one-line Tantivy registration.
+- Tantivy 0.27 `QueryParser` integration tests and a runnable search example.
+- Edge-case hardening and property tests, quality evaluation on the bundled
+  corpus, benchmarks, and final documentation/CI packaging for 0.1.0.
 
 ## Repository layout
 
-- `src/` — Rust crate (`tokenizer.rs`, `normalize.rs`, `stopwords.rs`, and
-  `stemmer/` available at this stage).
+- `src/` — Rust crate (`analyzer.rs`, `config.rs`, `tokenizer.rs`,
+  `normalize.rs`, `stopwords.rs`, and `stemmer/` available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
-- `examples/` — runnable examples (tokenizer comparison, normalization demo,
-  Lucene normalization comparison, stop-word demo, light-stemming demo, and
-  the optional Snowball comparison demo).
+- `examples/` — runnable examples (analyzer demo, tokenizer comparison,
+  normalization demo, Lucene normalization comparison, stop-word demo,
+  light-stemming demo, and the optional Snowball comparison demo).
 - `tests/` — integration tests, including golden tokenizer, normalization,
-  stopping, and stemming vectors, golden analyzer chains, and Snowball tests
-  behind the `snowball` feature.
+  stopping, and stemming vectors, the assembled analyzer chain across all
+  presets (`analyzer_chain.rs`), and Snowball tests behind the `snowball`
+  feature.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
   licenses, and build/validation scripts. See [`data/README.md`](data/README.md).
