@@ -94,13 +94,10 @@ fn main() {
         if same {
             matches += 1;
         }
+        let label = if same { "yes" } else { "NO" };
         println!(
-            "{:<4} {:<16} {:<16} {:<16} {}",
-            index + 1,
-            input,
-            ours,
-            lucene,
-            if same { "yes" } else { "NO" }
+            "{:<4} {input:<16} {ours:<16} {lucene:<16} {label}",
+            index + 1
         );
     }
     println!("\nmatches: {matches}/{}", LUCENE_PAIRS.len());
@@ -111,7 +108,7 @@ fn main() {
     for (input, note) in DIFFERENCES {
         let ours = our_normalize(&mut analyzer, input);
         let lucene = lucene_arabic_normalize(input);
-        println!("{:<20} {:<28} {:<24} {}", input, ours, lucene, note);
+        println!("{input:<20} {ours:<28} {lucene:<24} {note}");
     }
     println!(
         "\nNote: Lucene's ArabicNormalizer does not run NFC, strip U+0670, map U+0671,\n\
