@@ -51,6 +51,23 @@
 //!   `StemmerKind::Snowball`). The default build uses the light stemmer and
 //!   does not pull in the Snowball dependency.
 //!
+//! # Unicode encoding policy
+//!
+//! All APIs take Rust `&str` (valid UTF-8), and every stage handles arbitrary
+//! Unicode without panicking (empty input, whitespace, combining marks,
+//! symbols, emoji, ZWJ/ZWNJ, and control characters); see
+//! `tests/edge_cases.rs` and its `proptest` properties. With normalization
+//! enabled, [`NormalizationFilter`] applies **NFC** once per token before
+//! filtering and never applies **NFKC** or NFKD, because compatibility
+//! decomposition changes meaning and can change token boundaries (for example
+//! `U+FDF2` → `الله`, `U+00B2` → `2`, `U+00BD` → `1⁄2`). Pass NFC UTF-8 text;
+//! fold compatibility forms yourself before indexing and querying if needed.
+//! Normalization is idempotent on all golden vectors and in the property
+//! tests, apart from two documented NFC-once boundary classes (conflicting
+//! combining hamza marks, and kept harakat reordered after tatweel removal);
+//! stemming is intentionally not idempotent. See [`NormalizationFilter`] for
+//! details.
+//!
 //! # Example
 //!
 //! ```
