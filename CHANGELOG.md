@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ArabicTokenizer`, an Arabic-aware Tantivy tokenizer that keeps diacritics,
   tatweel, letters, and digits inside tokens and reports byte offsets.
+- `NormalizationFilter`, a Tantivy token filter that removes Arabic diacritics
+  (`U+064B`–`U+0652`, `U+0670`) and tatweel (`U+0640`) while keeping original
+  byte offsets and positions; tokens that become empty are dropped.
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.
