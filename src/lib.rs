@@ -10,9 +10,11 @@
 //!   Arabic rule set.
 //! - [`NormalizationFilter`]: a Tantivy token filter that applies NFC, removes
 //!   Arabic diacritics, the superscript alef, and tatweel, and applies
-//!   configurable letter equivalences (alef forms, ta marbuta, alef maksura,
-//!   Arabic-Indic digits, and ASCII Latin case) while preserving byte offsets
-//!   and dropping tokens that become empty.
+//!   configurable letter equivalences (alef forms, optional ta marbuta and
+//!   alef maksura mappings, Arabic-Indic digits, and ASCII Latin case) while
+//!   preserving byte offsets and dropping tokens that become empty. Ta marbuta
+//!   (`ة`) and alef maksura (`ى`) are preserved by default because unifying
+//!   them can corrupt meaning; both mappings are opt-in.
 //!
 //! Stop-word filtering, stemming, and the assembled analyzer are planned for
 //! v0.1.0.
@@ -32,7 +34,7 @@
 //! while let Some(token) = stream.next() {
 //!     tokens.push(token.text.clone());
 //! }
-//! assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
+//! assert_eq!(tokens, ["الاسئلة", "في", "المكتبة"]);
 //! ```
 //!
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy

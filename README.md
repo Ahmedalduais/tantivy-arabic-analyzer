@@ -45,7 +45,7 @@ let mut tokens = Vec::new();
 while let Some(token) = stream.next() {
     tokens.push(token.text.clone());
 }
-assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
+assert_eq!(tokens, ["الاسئلة", "في", "المكتبة"]);
 ```
 
 `NormalizationFilter` normalizes each token in this order:
@@ -53,35 +53,44 @@ assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
 1. NFC recomposition (always on), so decomposed forms such as `ا` + `U+0654`
    become `أ` before anything else runs.
 2. Remove Arabic diacritics `U+064B`–`U+0652` and the superscript alef `U+0670`
-   (`strip_diacritics`).
-3. Remove tatweel `U+0640` (`strip_tatweel`).
-4. Map `آ`, `أ`, `إ`, and `ٱ` to `ا` (`normalize_alef`).
-5. Map ta marbuta `ة` to `ه` (`normalize_ta_marbuta`).
-6. Map alef maksura `ى` to `ي` (`normalize_alef_maksura`).
-7. Lowercase ASCII Latin `A`–`Z` (`lowercase_latin`).
+   (`strip_diacritics`, default on).
+3. Remove tatweel `U+0640` (`strip_tatweel`, default on).
+4. Map `آ`, `أ`, `إ`, and `ٱ` to `ا` (`normalize_alef`, default on).
+5. Optionally map ta marbuta `ة` to `ه` (`normalize_ta_marbuta`, default
+   **off**: unifying it can blur semantically different words).
+6. Optionally map alef maksura `ى` to `ي` (`normalize_alef_maksura`, default
+   **off**: unifying it can blur semantically different words).
+7. Lowercase ASCII Latin `A`–`Z` (`lowercase_latin`, default on).
 8. Fold Arabic-Indic `٠`–`٩` (`U+0660`–`U+0669`) and Extended Arabic-Indic
-   `۰`–`۹` (`U+06F0`–`U+06F9`) digits to ASCII `0`–`9` (`normalize_digits`).
+   `۰`–`۹` (`U+06F0`–`U+06F9`) digits to ASCII `0`–`9` (`normalize_digits`,
+   default on).
 
-All seven options are enabled by default and can be toggled independently with
-builder methods such as `.normalize_alef(false)` or `.strip_diacritics(false)`.
-Hamza carriers `ؤ`, `ئ`, and `ء` are intentionally kept. `offset_from`,
-`offset_to`, `position`, and `position_length` are left unchanged, so offsets
-keep pointing into the original text, and tokens that become empty (such as a
-standalone tatweel or a harakat-only token) are dropped.
+Every option can be toggled independently with builder methods such as
+`.normalize_alef(false)`, `.strip_diacritics(false)`,
+`.normalize_ta_marbuta(true)`, or `.normalize_alef_maksura(true)`. Hamza
+carriers `ؤ`, `ئ`, and `ء` are intentionally kept. `offset_from`, `offset_to`,
+`position`, and `position_length` are left unchanged, so offsets keep pointing
+into the original text, and tokens that become empty (such as a standalone
+tatweel or a harakat-only token) are dropped.
 
 ### Comparison with Lucene's `ArabicNormalizer`
 
-`cargo run --example compare_lucene_normalization` reports 14/14 matches on
-Lucene's `TestArabicNormalizationFilter` pairs. The remaining differences are
-intentional project extensions:
+With the default configuration, `cargo run --example compare_lucene_normalization`
+reports 12/14 matches on Lucene's `TestArabicNormalizationFilter` pairs: the
+two pairs `بنى → بني` and `فاطمة → فاطمه` are intentionally not applied by
+default because `ى` and `ة` are preserved (owner feedback: unifying them can
+corrupt meaning). Enabling both opt-in mappings
+(`.normalize_ta_marbuta(true).normalize_alef_maksura(true)`) gives 14/14
+matches. The remaining differences are intentional project extensions:
 
-| Input | Ours | Lucene | Why |
+| Input | Ours (default) | Lucene | Why |
 |---|---|---|---|
 | `ٱلْكِتَاب` | `الكتاب` | `ٱلكتاب` | `ٱ` (`U+0671`) → `ا` |
 | `هَٰذَا` | `هذا` | `هٰذا` | superscript alef `U+0670` removed |
 | `٠١٢٣٤٥٦٧٨٩` / `۰۱۲۳۴۵۶۷۸۹` | `0123456789` | unchanged | Arabic-Indic digits folded to ASCII |
 | `Hello` | `hello` | `Hello` | ASCII Latin lowercased |
 | `ا` + `U+0654` + `حمد` | `احمد` | unchanged (decomposed) | NFC runs first |
+| `بنى` / `فاطمة` | `بنى` / `فاطمة` | `بني` / `فاطمه` | `ى` and `ة` preserved by default; opt-in mappings available |
 
 Both implementations keep `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`).
 

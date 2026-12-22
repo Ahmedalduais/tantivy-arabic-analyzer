@@ -175,14 +175,33 @@ fn unifies_alef_forms() {
 }
 
 #[test]
-fn unifies_ta_marbuta_and_alef_maksura() {
+fn preserves_ta_marbuta_and_alef_maksura_by_default() {
+    // Owner feedback: unifying ة→ه or ى→ي can corrupt meaning, so the default
+    // filter leaves both letters untouched.
     let filter = NormalizationFilter::default();
-    assert_normalized("مَكْتَبَة", filter.clone(), &["مكتبه"]);
-    assert_normalized("فاطمة", filter.clone(), &["فاطمه"]);
-    assert_normalized("ة", filter.clone(), &["ه"]);
-    assert_normalized("مُصْطَفَى", filter.clone(), &["مصطفي"]);
-    assert_normalized("بنى", filter.clone(), &["بني"]);
-    assert_normalized("ى", filter, &["ي"]);
+    assert_normalized("مَكْتَبَة", filter.clone(), &["مكتبة"]);
+    assert_normalized("فاطمة", filter.clone(), &["فاطمة"]);
+    assert_normalized("ة", filter.clone(), &["ة"]);
+    assert_normalized("مُصْطَفَى", filter.clone(), &["مصطفى"]);
+    assert_normalized("بنى", filter.clone(), &["بنى"]);
+    assert_normalized("ى", filter.clone(), &["ى"]);
+
+    // Both mappings remain available as opt-in options.
+    let map_ta = filter.clone().normalize_ta_marbuta(true);
+    assert_normalized("مَكْتَبَة", map_ta.clone(), &["مكتبه"]);
+    assert_normalized("فاطمة", map_ta.clone(), &["فاطمه"]);
+    assert_normalized("ة", map_ta, &["ه"]);
+
+    let map_maksura = filter.clone().normalize_alef_maksura(true);
+    assert_normalized("مُصْطَفَى", map_maksura.clone(), &["مصطفي"]);
+    assert_normalized("بنى", map_maksura.clone(), &["بني"]);
+    assert_normalized("ى", map_maksura, &["ي"]);
+
+    let map_both = filter
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
+    assert_normalized("مَكْتَبَة", map_both.clone(), &["مكتبه"]);
+    assert_normalized("مُصْطَفَى", map_both, &["مصطفي"]);
 }
 
 #[test]
@@ -238,7 +257,11 @@ fn nfc_recomposes_before_unification() {
 
 #[test]
 fn each_option_can_be_disabled_individually() {
-    let base = NormalizationFilter::default();
+    // Start from the all-options-enabled reference configuration so disabling
+    // each of the seven options can be checked in isolation.
+    let base = NormalizationFilter::default()
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
 
     // strip_diacritics=false keeps harakat but still unifies alef.
     assert_normalized(
@@ -292,9 +315,17 @@ fn hamza_carriers_are_kept_by_default() {
 #[test]
 fn combined_diacritics_hamza_and_letter_unification() {
     let filter = NormalizationFilter::default();
-    assert_normalized("الْأَسْئِلَة", filter.clone(), &["الاسئله"]);
+    // Ta marbuta stays by default; the rest of the pipeline still applies.
+    assert_normalized("الْأَسْئِلَة", filter.clone(), &["الاسئلة"]);
     assert_normalized("ٱلْكِتَاب", filter.clone(), &["الكتاب"]);
-    assert_normalized("هَٰذَا", filter, &["هذا"]);
+    assert_normalized("هَٰذَا", filter.clone(), &["هذا"]);
+
+    let legacy = filter
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
+    assert_normalized("الْأَسْئِلَة", legacy.clone(), &["الاسئله"]);
+    assert_normalized("ٱلْكِتَاب", legacy.clone(), &["الكتاب"]);
+    assert_normalized("هَٰذَا", legacy, &["هذا"]);
 }
 
 #[test]
@@ -502,17 +533,23 @@ fn property_matches_reference_and_preserves_offsets() {
         '\u{200C}',
     ];
     let default = NormalizationFilter::default();
+    let all_on = default
+        .clone()
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
     let option_sets = [
         default.clone(),
-        default.clone().strip_diacritics(false),
-        default.clone().strip_tatweel(false),
-        default.clone().normalize_alef(false),
-        default.clone().normalize_ta_marbuta(false),
-        default.clone().normalize_alef_maksura(false),
-        default.clone().lowercase_latin(false),
-        default.clone().normalize_digits(false),
-        default.clone().strip_diacritics(false).strip_tatweel(false),
-        default
+        default.clone().normalize_ta_marbuta(true),
+        default.clone().normalize_alef_maksura(true),
+        all_on.clone(),
+        all_on.clone().strip_diacritics(false),
+        all_on.clone().strip_tatweel(false),
+        all_on.clone().normalize_alef(false),
+        all_on.clone().normalize_ta_marbuta(false),
+        all_on.clone().normalize_alef_maksura(false),
+        all_on.clone().lowercase_latin(false),
+        all_on.clone().normalize_digits(false),
+        all_on
             .clone()
             .strip_diacritics(false)
             .strip_tatweel(false)
@@ -604,7 +641,13 @@ fn property_matches_reference_and_preserves_offsets() {
 }
 
 fn filter_from_options(options: &str) -> NormalizationFilter {
-    let mut filter = NormalizationFilter::default();
+    // The golden files record the reference configuration with all seven
+    // options enabled. The crate default keeps ta marbuta and alef maksura
+    // unchanged after owner feedback, so golden tests start from reference
+    // and apply the row's explicit overrides.
+    let mut filter = NormalizationFilter::default()
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
     for part in options.split(';') {
         let part = part.trim();
         if part.is_empty() || part == "default" {

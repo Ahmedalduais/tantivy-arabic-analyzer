@@ -1,5 +1,6 @@
-//! Show `NormalizationFilter` (NFC, diacritics, tatweel, and letter
-//! equivalences) on 20 words, plus one table of disabled-option cases.
+//! Show `NormalizationFilter` on 20 words: the crate default (which keeps ta
+//! marbuta and alef maksura), the opt-in reference mappings, and one toggled
+//! option per row.
 //!
 //! Run with:
 //!
@@ -35,6 +36,8 @@ const WORDS: [&str; 20] = [
     "ـ",
 ];
 
+const REFERENCE_WORDS: [&str; 5] = ["مَكْتَبَة", "فاطمة", "مُصْطَفَى", "بنى", "الْأَسْئِلَة"];
+
 fn normalize_word(analyzer: &mut TextAnalyzer, word: &str) -> Vec<String> {
     let mut stream = analyzer.token_stream(word);
     let mut tokens = Vec::new();
@@ -52,66 +55,84 @@ fn render(tokens: &[String]) -> String {
     }
 }
 
-fn main() {
-    let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
-        .filter(NormalizationFilter::default())
-        .build();
+fn analyzer(filter: NormalizationFilter) -> TextAnalyzer {
+    TextAnalyzer::builder(ArabicTokenizer::new())
+        .filter(filter)
+        .build()
+}
 
-    println!("NormalizationFilter (all options enabled by default)\n");
+fn main() {
+    let mut default_analyzer = analyzer(NormalizationFilter::default());
+
+    println!("NormalizationFilter crate default (ة and ى preserved)\n");
     println!("{:<4} {:<20} normalized", "#", "input");
     println!("{}", "-".repeat(64));
     for (index, word) in WORDS.iter().enumerate() {
-        let tokens = normalize_word(&mut analyzer, word);
+        let tokens = normalize_word(&mut default_analyzer, word);
         let rendered = render(&tokens);
         println!("{:<4} {word:<20} {rendered}", index + 1);
     }
 
-    println!("\nDisabling one option at a time\n");
-    println!("{:<22} {:<16} normalized", "option=false", "input");
+    let reference_filter = NormalizationFilter::default()
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
+    let mut reference_analyzer = analyzer(reference_filter);
+
+    println!("\nOpt-in reference mappings (normalize_ta_marbuta + normalize_alef_maksura)\n");
+    println!("{:<4} {:<20} reference", "#", "input");
     println!("{}", "-".repeat(64));
+    for (index, word) in REFERENCE_WORDS.iter().enumerate() {
+        let tokens = normalize_word(&mut reference_analyzer, word);
+        let rendered = render(&tokens);
+        println!("{:<4} {word:<20} {rendered}", index + 1);
+    }
+
+    println!("\nToggling one option from the crate default\n");
+    println!("{:<22} {:<16} {:<18} toggled", "option", "input", "default");
+    println!("{}", "-".repeat(76));
     let cases: [(&str, &str, NormalizationFilter); 7] = [
         (
-            "strip_diacritics",
+            "strip_diacritics=false",
             "كِتَاب",
             NormalizationFilter::default().strip_diacritics(false),
         ),
         (
-            "strip_tatweel",
+            "strip_tatweel=false",
             "كـــتاب",
             NormalizationFilter::default().strip_tatweel(false),
         ),
         (
-            "normalize_alef",
+            "normalize_alef=false",
             "أَحْمَد",
             NormalizationFilter::default().normalize_alef(false),
         ),
         (
-            "normalize_ta_marbuta",
+            "normalize_ta_marbuta=true",
             "فاطمة",
-            NormalizationFilter::default().normalize_ta_marbuta(false),
+            NormalizationFilter::default().normalize_ta_marbuta(true),
         ),
         (
-            "normalize_alef_maksura",
+            "normalize_alef_maksura=true",
             "بنى",
-            NormalizationFilter::default().normalize_alef_maksura(false),
+            NormalizationFilter::default().normalize_alef_maksura(true),
         ),
         (
-            "lowercase_latin",
+            "lowercase_latin=false",
             "Hello",
             NormalizationFilter::default().lowercase_latin(false),
         ),
         (
-            "normalize_digits",
+            "normalize_digits=false",
             "١٢٣",
             NormalizationFilter::default().normalize_digits(false),
         ),
     ];
-    for (option, word, filter) in cases {
-        let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
-            .filter(filter)
-            .build();
-        let tokens = normalize_word(&mut analyzer, word);
-        let rendered = render(&tokens);
-        println!("{option:<22} {word:<16} {rendered}");
+    for (option, word, toggled_filter) in cases {
+        let default_tokens = normalize_word(&mut default_analyzer, word);
+        let default_rendered = render(&default_tokens);
+        let mut toggled_analyzer = analyzer(toggled_filter);
+        let toggled_tokens = normalize_word(&mut toggled_analyzer, word);
+        let toggled_rendered = render(&toggled_tokens);
+        println!("{option:<22} {word:<16} {default_rendered:<18} {toggled_rendered}");
     }
 }

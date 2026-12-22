@@ -7,6 +7,10 @@
 //! Every token goes through NFC recomposition first, then configurable
 //! removal of diacritics and tatweel, then configurable equivalences for
 //! alef forms, ta marbuta, alef maksura, Latin case, and digits.
+//!
+//! Ta marbuta (`ة`) and alef maksura (`ى`) are **not** unified by default:
+//! mapping `ة` to `ه` or `ى` to `ي` can blur semantically different words.
+//! Both mappings remain available as opt-in options.
 
 use std::mem;
 
@@ -49,9 +53,10 @@ const HEH: char = '\u{0647}';
 /// 3. **Tatweel** (`strip_tatweel`, default `true`): removes `U+0640`.
 /// 4. **Alef** (`normalize_alef`, default `true`): maps `آ`, `أ`, `إ`, and
 ///    `ٱ` to plain alef `ا`.
-/// 5. **Ta marbuta** (`normalize_ta_marbuta`, default `true`): maps `ة` to `ه`.
-/// 6. **Alef maksura** (`normalize_alef_maksura`, default `true`): maps `ى`
-///    to `ي`.
+/// 5. **Ta marbuta** (`normalize_ta_marbuta`, default `false`): optionally
+///    maps `ة` to `ه`. Off by default because it can blur different words.
+/// 6. **Alef maksura** (`normalize_alef_maksura`, default `false`): optionally
+///    maps `ى` to `ي`. Off by default because it can blur different words.
 /// 7. **Latin case** (`lowercase_latin`, default `true`): maps ASCII `A`–`Z`
 ///    to `a`–`z`.
 /// 8. **Digits** (`normalize_digits`, default `true`): maps Arabic-Indic
@@ -60,6 +65,13 @@ const HEH: char = '\u{0647}';
 ///
 /// Hamza carriers `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`) are
 /// intentionally left unchanged, matching Lucene's `ArabicNormalizer`.
+///
+/// `NormalizationFilter::default()` therefore enables `strip_diacritics`,
+/// `strip_tatweel`, `normalize_alef`, `lowercase_latin`, and
+/// `normalize_digits`, and leaves ta marbuta and alef maksura untouched. Enable
+/// the two opt-in mappings with `.normalize_ta_marbuta(true)` and
+/// `.normalize_alef_maksura(true)` for Lucene-style normalization; the golden
+/// data in `data/` uses that all-options-enabled reference configuration.
 ///
 /// Offsets, `position`, and `position_length` are never modified by this
 /// filter. When a token becomes empty after normalization (for example
@@ -82,7 +94,7 @@ const HEH: char = '\u{0647}';
 /// while let Some(token) = stream.next() {
 ///     tokens.push(token.text.clone());
 /// }
-/// assert_eq!(tokens, ["الاسئله", "في", "المكتبه"]);
+/// assert_eq!(tokens, ["الاسئلة", "في", "المكتبة"]);
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NormalizationFilter {
@@ -101,8 +113,8 @@ impl Default for NormalizationFilter {
             strip_diacritics: true,
             strip_tatweel: true,
             normalize_alef: true,
-            normalize_ta_marbuta: true,
-            normalize_alef_maksura: true,
+            normalize_ta_marbuta: false,
+            normalize_alef_maksura: false,
             lowercase_latin: true,
             normalize_digits: true,
         }
@@ -110,7 +122,9 @@ impl Default for NormalizationFilter {
 }
 
 impl NormalizationFilter {
-    /// Creates a filter with every normalization step enabled.
+    /// Creates a filter with the default options: NFC, diacritics and tatweel
+    /// removal, alef unification, Latin lowercasing, and digit folding. Ta
+    /// marbuta and alef maksura stay unchanged unless enabled explicitly.
     ///
     /// This is the same as [`NormalizationFilter::default`].
     pub fn new() -> Self {
@@ -136,13 +150,15 @@ impl NormalizationFilter {
         self
     }
 
-    /// Enables or disables mapping of ta marbuta `ة` to `ه`.
+    /// Enables or disables mapping of ta marbuta `ة` to `ه`. Disabled by
+    /// default because the mapping can blur semantically different words.
     pub fn normalize_ta_marbuta(mut self, enabled: bool) -> Self {
         self.normalize_ta_marbuta = enabled;
         self
     }
 
-    /// Enables or disables mapping of alef maksura `ى` to `ي`.
+    /// Enables or disables mapping of alef maksura `ى` to `ي`. Disabled by
+    /// default because the mapping can blur semantically different words.
     pub fn normalize_alef_maksura(mut self, enabled: bool) -> Self {
         self.normalize_alef_maksura = enabled;
         self
@@ -362,12 +378,19 @@ mod tests {
         assert!(filter.strips_diacritics());
         assert!(filter.strips_tatweel());
         assert!(filter.normalizes_alef());
-        assert!(filter.normalizes_ta_marbuta());
-        assert!(filter.normalizes_alef_maksura());
+        assert!(!filter.normalizes_ta_marbuta());
+        assert!(!filter.normalizes_alef_maksura());
         assert!(filter.lowercases_latin());
         assert!(filter.normalizes_digits());
 
-        let all_on = NormalizationFilter::default();
+        // Ta marbuta and alef maksura are opt-in; enabling both gives the
+        // reference configuration with every step on.
+        let all_on = filter
+            .clone()
+            .normalize_ta_marbuta(true)
+            .normalize_alef_maksura(true);
+        assert!(all_on.normalizes_ta_marbuta());
+        assert!(all_on.normalizes_alef_maksura());
         let disabled = [
             all_on.clone().strip_diacritics(false),
             all_on.clone().strip_tatweel(false),
@@ -415,7 +438,11 @@ mod tests {
 
     #[test]
     fn letter_mappings_cover_their_ranges() {
-        let filter = NormalizationFilter::default();
+        let default = NormalizationFilter::default();
+        let filter = default
+            .clone()
+            .normalize_ta_marbuta(true)
+            .normalize_alef_maksura(true);
         for c in ['\u{0622}', '\u{0623}', '\u{0625}', '\u{0671}'] {
             assert_eq!(map_char(c, &filter), 'ا');
         }
@@ -423,6 +450,10 @@ mod tests {
         assert_eq!(map_char('ة', &filter), 'ه');
         assert_eq!(map_char('A', &filter), 'a');
         assert_eq!(map_char('Z', &filter), 'z');
+
+        // The default configuration leaves ta marbuta and alef maksura alone.
+        assert_eq!(map_char('ى', &default), 'ى');
+        assert_eq!(map_char('ة', &default), 'ة');
         // Hamza carriers stay unchanged.
         for c in ['ؤ', 'ئ', 'ء'] {
             assert_eq!(map_char(c, &filter), c);
@@ -465,5 +496,20 @@ mod tests {
         // A mark that NFC cannot recompose survives (not a stripped diacritic).
         normalize_into("ح\u{0654}", &filter, &mut out);
         assert_eq!(out, "ح\u{0654}");
+
+        // The opt-in reference mappings leave every other step intact while
+        // the default filter preserves both letters.
+        let reference = filter
+            .clone()
+            .normalize_ta_marbuta(true)
+            .normalize_alef_maksura(true);
+        normalize_into("مَكْتَبَة", &reference, &mut out);
+        assert_eq!(out, "مكتبه");
+        normalize_into("مُصْطَفَى", &reference, &mut out);
+        assert_eq!(out, "مصطفي");
+        normalize_into("مَكْتَبَة", &filter, &mut out);
+        assert_eq!(out, "مكتبة");
+        normalize_into("مُصْطَفَى", &filter, &mut out);
+        assert_eq!(out, "مصطفى");
     }
 }

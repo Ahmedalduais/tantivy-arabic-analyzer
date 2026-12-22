@@ -5,6 +5,10 @@
 //! (Apache-2.0). It is used only as a reference to explain intended
 //! differences; the project's filter is a superset.
 //!
+//! The crate default keeps ta marbuta (`ة`) and alef maksura (`ى`) unchanged,
+//! so 12/14 Lucene pairs match by default. Enabling both opt-in mappings
+//! (`normalize_ta_marbuta` and `normalize_alef_maksura`) gives 14/14.
+//!
 //! Run with:
 //!
 //! ```text
@@ -35,9 +39,9 @@ const LUCENE_PAIRS: [(&str, &str); 14] = [
     ("هتميّ", "هتمي"),
 ];
 
-/// Project extensions where our default filter intentionally differs from
-/// Lucene's `ArabicNormalizer`.
-const DIFFERENCES: [(&str, &str); 7] = [
+/// Project extensions and owner-requested defaults where our filter
+/// intentionally differs from Lucene's `ArabicNormalizer`.
+const DIFFERENCES: [(&str, &str); 9] = [
     (
         "ٱلْكِتَاب",
         "ألف وصلية U+0671 ← ا (Lucene يُبقيها)، مع إزالة التشكيل",
@@ -48,6 +52,14 @@ const DIFFERENCES: [(&str, &str); 7] = [
     ("Hello", "تصغير الحروف اللاتينية A–Z"),
     ("ا\u{0654}حمد", "NFC قبل التصفية: (ا + U+0654) ← أ ← ا"),
     ("ي\u{0654}", "NFC قبل التصفية: (ي + U+0654) ← ئ ثم تبقى"),
+    (
+        "فاطمة",
+        "افتراضي المشروع يحفظ ة لأن توحيدها يفسد المعنى (الخيار متاح)",
+    ),
+    (
+        "بنى",
+        "افتراضي المشروع يحفظ ى لأن توحيدها يفسد المعنى (الخيار متاح)",
+    ),
 ];
 
 /// Direct port of `lucene_normalize_exact()` in `data/tools/build_data.py`.
@@ -75,44 +87,69 @@ fn our_normalize(analyzer: &mut TextAnalyzer, word: &str) -> String {
     tokens.join(" | ")
 }
 
+fn analyzer(filter: NormalizationFilter) -> TextAnalyzer {
+    TextAnalyzer::builder(ArabicTokenizer::new())
+        .filter(filter)
+        .build()
+}
+
 fn main() {
-    let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
-        .filter(NormalizationFilter::default())
-        .build();
+    let mut default_analyzer = analyzer(NormalizationFilter::default());
+    let reference_filter = NormalizationFilter::default()
+        .normalize_ta_marbuta(true)
+        .normalize_alef_maksura(true);
+    let mut reference_analyzer = analyzer(reference_filter);
 
     println!("Lucene TestArabicNormalizationFilter pairs (14)\n");
     println!(
-        "{:<4} {:<16} {:<16} {:<16} match",
-        "#", "input", "ours", "Lucene"
+        "{:<4} {:<16} {:<16} {:<16} {:<16} {:<7} ref",
+        "#", "input", "ours default", "ours ref", "Lucene", "default"
     );
-    println!("{}", "-".repeat(72));
-    let mut matches = 0;
+    println!("{}", "-".repeat(94));
+    let mut default_matches = 0;
+    let mut reference_matches = 0;
     for (index, (input, expected)) in LUCENE_PAIRS.iter().enumerate() {
-        let ours = our_normalize(&mut analyzer, input);
+        let ours_default = our_normalize(&mut default_analyzer, input);
+        let ours_reference = our_normalize(&mut reference_analyzer, input);
         let lucene = lucene_arabic_normalize(input);
-        let same = ours == lucene && ours == *expected;
-        if same {
-            matches += 1;
+        let default_same = ours_default == lucene && ours_default == *expected;
+        let reference_same = ours_reference == lucene && ours_reference == *expected;
+        if default_same {
+            default_matches += 1;
         }
-        let label = if same { "yes" } else { "NO" };
+        if reference_same {
+            reference_matches += 1;
+        }
+        let default_label = if default_same { "yes" } else { "NO" };
+        let reference_label = if reference_same { "yes" } else { "NO" };
         println!(
-            "{:<4} {input:<16} {ours:<16} {lucene:<16} {label}",
+            "{:<4} {input:<16} {ours_default:<16} {ours_reference:<16} {lucene:<16} \
+             {default_label:<7} {reference_label}",
             index + 1
         );
     }
-    println!("\nmatches: {matches}/{}", LUCENE_PAIRS.len());
+    println!(
+        "\nmatches: default {default_matches}/{}, reference {reference_matches}/{}",
+        LUCENE_PAIRS.len(),
+        LUCENE_PAIRS.len()
+    );
 
-    println!("\nIntentional differences (project extensions)\n");
-    println!("{:<20} {:<28} {:<24} why", "input", "ours", "Lucene");
+    println!("\nIntentional differences (default configuration)\n");
+    println!(
+        "{:<20} {:<28} {:<24} why",
+        "input", "ours default", "Lucene"
+    );
     println!("{}", "-".repeat(120));
     for (input, note) in DIFFERENCES {
-        let ours = our_normalize(&mut analyzer, input);
+        let ours = our_normalize(&mut default_analyzer, input);
         let lucene = lucene_arabic_normalize(input);
         println!("{input:<20} {ours:<28} {lucene:<24} {note}");
     }
     println!(
-        "\nNote: Lucene's ArabicNormalizer does not run NFC, strip U+0670, map U+0671,\n\
-         fold Arabic-Indic digits, or lowercase Latin; these are documented extensions.\n\
-         U+0624 (ؤ), U+0626 (ئ), and U+0621 (ء) are kept by both."
+        "\nNote: Lucene's ArabicNormalizer runs ة→ه and ى→ي unconditionally, does not\n\
+         run NFC, strip U+0670, map U+0671, fold Arabic-Indic digits, or lowercase\n\
+         Latin. Our default keeps ة and ى per owner feedback (unifying them can\n\
+         corrupt meaning); the two mappings are opt-in options. U+0624 (ؤ),\n\
+         U+0626 (ئ), and U+0621 (ء) are kept by both."
     );
 }
