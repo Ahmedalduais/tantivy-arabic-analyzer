@@ -1,0 +1,66 @@
+codepoint	char	name	action	target_codepoint	target_char	option	origin	note
+U+0622	آ	Arabic Letter Alef With Madda Above	map	U+0627	ا	normalize_alef	lucene	ألف مع مدة
+U+0623	أ	Arabic Letter Alef With Hamza Above	map	U+0627	ا	normalize_alef	lucene	ألف مع همزة فوق
+U+0625	إ	Arabic Letter Alef With Hamza Below	map	U+0627	ا	normalize_alef	lucene	ألف مع همزة تحت
+U+0671	ٱ	Arabic Letter Alef Wasla	map	U+0627	ا	normalize_alef	project-extension	ألف وصلية (غير موجودة في ArabicNormalizer في Lucene)
+U+0649	ى	Arabic Letter Alef Maksura	map	U+064A	ي	normalize_alef_maksura	lucene	ألف مقصورة
+U+0629	ة	Arabic Letter Teh Marbuta	map	U+0647	ه	normalize_ta_marbuta	lucene	تاء مربوطة
+U+0640	ـ	Arabic Tatweel	delete			strip_tatweel	lucene	تطويل
+U+064B	ً	Arabic Fathatan	delete			strip_diacritics	lucene	Fathatan
+U+064C	ٌ	Arabic Dammatan	delete			strip_diacritics	lucene	Dammatan
+U+064D	ٍ	Arabic Kasratan	delete			strip_diacritics	lucene	Kasratan
+U+064E	َ	Arabic Fatha	delete			strip_diacritics	lucene	Fatha
+U+064F	ُ	Arabic Damma	delete			strip_diacritics	lucene	Damma
+U+0650	ِ	Arabic Kasra	delete			strip_diacritics	lucene	Kasra
+U+0651	ّ	Arabic Shadda	delete			strip_diacritics	lucene	Shadda
+U+0652	ْ	Arabic Sukun	delete			strip_diacritics	lucene	Sukun
+U+0670	ٰ	Arabic Letter Superscript Alef	delete			strip_diacritics	project-extension	ألف خنجرية فوقية (غير محذوفة في Lucene)
+U+0660	٠	Arabic-Indic Digit Zero	map	U+0030	0	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0661	١	Arabic-Indic Digit One	map	U+0031	1	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0662	٢	Arabic-Indic Digit Two	map	U+0032	2	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0663	٣	Arabic-Indic Digit Three	map	U+0033	3	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0664	٤	Arabic-Indic Digit Four	map	U+0034	4	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0665	٥	Arabic-Indic Digit Five	map	U+0035	5	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0666	٦	Arabic-Indic Digit Six	map	U+0036	6	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0667	٧	Arabic-Indic Digit Seven	map	U+0037	7	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0668	٨	Arabic-Indic Digit Eight	map	U+0038	8	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+0669	٩	Arabic-Indic Digit Nine	map	U+0039	9	normalize_digits	lucene-equivalent	رقم عربي-هندي (يقابل DecimalDigitFilter)
+U+06F0	۰	Extended Arabic-Indic Digit Zero	map	U+0030	0	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F1	۱	Extended Arabic-Indic Digit One	map	U+0031	1	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F2	۲	Extended Arabic-Indic Digit Two	map	U+0032	2	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F3	۳	Extended Arabic-Indic Digit Three	map	U+0033	3	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F4	۴	Extended Arabic-Indic Digit Four	map	U+0034	4	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F5	۵	Extended Arabic-Indic Digit Five	map	U+0035	5	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F6	۶	Extended Arabic-Indic Digit Six	map	U+0036	6	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F7	۷	Extended Arabic-Indic Digit Seven	map	U+0037	7	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F8	۸	Extended Arabic-Indic Digit Eight	map	U+0038	8	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+06F9	۹	Extended Arabic-Indic Digit Nine	map	U+0039	9	normalize_digits	project-extension	رقم عربي-هندي ممتد (فارسي/أردي)
+U+0041	A	Latin Capital Letter A	map	U+0061	a	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0042	B	Latin Capital Letter B	map	U+0062	b	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0043	C	Latin Capital Letter C	map	U+0063	c	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0044	D	Latin Capital Letter D	map	U+0064	d	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0045	E	Latin Capital Letter E	map	U+0065	e	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0046	F	Latin Capital Letter F	map	U+0066	f	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0047	G	Latin Capital Letter G	map	U+0067	g	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0048	H	Latin Capital Letter H	map	U+0068	h	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0049	I	Latin Capital Letter I	map	U+0069	i	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+004A	J	Latin Capital Letter J	map	U+006A	j	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+004B	K	Latin Capital Letter K	map	U+006B	k	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+004C	L	Latin Capital Letter L	map	U+006C	l	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+004D	M	Latin Capital Letter M	map	U+006D	m	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+004E	N	Latin Capital Letter N	map	U+006E	n	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+004F	O	Latin Capital Letter O	map	U+006F	o	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0050	P	Latin Capital Letter P	map	U+0070	p	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0051	Q	Latin Capital Letter Q	map	U+0071	q	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0052	R	Latin Capital Letter R	map	U+0072	r	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0053	S	Latin Capital Letter S	map	U+0073	s	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0054	T	Latin Capital Letter T	map	U+0074	t	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0055	U	Latin Capital Letter U	map	U+0075	u	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0056	V	Latin Capital Letter V	map	U+0076	v	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0057	W	Latin Capital Letter W	map	U+0077	w	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0058	X	Latin Capital Letter X	map	U+0078	x	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0059	Y	Latin Capital Letter Y	map	U+0079	y	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+005A	Z	Latin Capital Letter Z	map	U+007A	z	lowercase_latin	lucene-equivalent	حرف لاتيني كبير (يقابل LowerCaseFilter)
+U+0624	ؤ	Arabic Letter Waw With Hamza Above	keep			-	lucene	لا تُوحَّد افتراضيًا
+U+0626	ئ	Arabic Letter Yeh With Hamza Above	keep			-	lucene	لا تُوحَّد افتراضيًا
+U+0621	ء	Arabic Letter Hamza	keep			-	lucene	لا تُغيَّر

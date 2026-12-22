@@ -1,0 +1,45 @@
+id	preset	input	expected_tokens	source	note
+a-luc-01	lucene_compatible	كبير	كبير	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-02	lucene_compatible	كبيرة	كبير	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-03	lucene_compatible	مشروب	مشروب	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-04	lucene_compatible	مشروبات	مشروب	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-05	lucene_compatible	أمريكيين	امريك	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-06	lucene_compatible	امريكي	امريك	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-07	lucene_compatible	كتاب	كتاب	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-08	lucene_compatible	الكتاب	كتاب	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-09	lucene_compatible	ما ملكت أيمانكم	ملكت|ايمانكم	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-10	lucene_compatible	الذين ملكت أيمانكم	ملكت|ايمانكم	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-11	lucene_compatible	English text.	english|text	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-luc-12	lucene_compatible	١٢٣٤	1234	lucene:TestArabicAnalyzer (Apache-2.0)	مثال من Lucene (قائمة الوقف الافتراضية مطبَّعة، والترتيب: تطبيع ← وقف ← تجذيع)
+a-proj-01	arabic_search	والكتابُ في المكتبةِ	كتاب|مكتب	project	سابقة وال + وقف + تجذيع
+a-proj-02	arabic_search	مُصْطَفَى	مصطف	project	تطبيع ثم تجذيع
+a-proj-03	arabic_search	المدرسون	مدرس	project	جمع مذكر سالم
+a-proj-04	arabic_search	وبالكتاب	بالكتاب	project	تمريرة تجذيع واحدة: النتيجة بالكتاب (قيد موثق)
+a-proj-05	arabic_search	الذين	<empty>	project	كلمة وقف افتراضية ← لا رموز
+a-proj-06	arabic_search	من في على	<empty>	project	كلمات وقف فقط ← لا رموز
+a-proj-07	arabic_search	الزرافة	زراف	project	كلمة غير موجودة في المدونة ← رمز زراف
+a-proj-08	arabic_search	هَٰذَا الكِتَابُ	كتاب	project	هذا وقف، الكتاب ← كتاب
+a-proj-09	arabic_search	والمكتبة	مكتب	project	سابقة وال + لاحقة ه
+a-proj-10	arabic_search	فالمدرسة	مدرس	project	سابقة فال + لاحقة ه
+a-proj-11	arabic_search	وكتب	كتب	project	سابقة و (الطول 4 يسمح)
+a-proj-12	arabic_search	ـ	<empty>	project	تطويل فقط ← رمز فارغ يُسقط
+a-proj-13	arabic_search	َُِ	<empty>	project	حركات فقط ← رمز فارغ يُسقط
+a-proj-14	arabic_search	١٢٣	123	project	توحيد الأرقام
+a-proj-15	arabic_search	Hello WORLD	hello|world	project	تصغير اللاتينية
+a-proj-16	arabic_search	أحمد	احمد	project	NFC ثم تطبيع الهمزة
+a-proj-17	arabic_search	سُؤَالٌ	سؤال	project	ؤ تبقى + إزالة التشكيل
+a-proj-18	arabic_search	رَئِيسٌ	رئيس	project	ئ تبقى + إزالة التشكيل
+a-proj-19	arabic_search	بالجامعة	جامع	project	سابقة بال + تاء مربوطة
+a-proj-20	arabic_search	للطلاب	طلاب	project	سابقة لل
+a-proj-21	arabic_search	الموسيقى	موسيق	project	ألف مقصورة ← ياء + لاحقة ياء
+a-proj-22	arabic_search	الطاقة الشمسية	طاق|شمس	project	عبارتان تُطبَّعان وتُجذَّعان
+a-proj-23	lucene_compatible	مكتبه	مكتب	project	نفس سلسلة التطبيع + التجذيع مع قائمة Lucene
+a-proj-24	lucene_compatible	الذين	<empty>	project	كلمة وقف في قائمة Lucene ← لا رموز
+a-proj-25	lucene_compatible	مُحَمَّدٌ	محمد	project	إزالة تشكيل بلا تجذيع
+a-proj-26	lucene_compatible	الْقِرَاءَةُ	قراء	project	تطبيع + تجذيع
+a-proj-27	minimal	كَتَبَ،	كَتَبَ	project	تقطيع فقط: الحركات تبقى والترقيم يُحذف
+a-proj-28	minimal	الكتابُ	الكتابُ	project	تقطيع فقط بلا تطبيع
+a-proj-29	minimal	Hello	Hello	project	تقطيع فقط بلا تصغير
+a-proj-30	minimal	١٢٣	١٢٣	project	تقطيع فقط بلا توحيد أرقام
+a-proj-31	minimal	والكتابُ في المكتبةِ	والكتابُ|في|المكتبةِ	project	تقطيع فقط: 3 رموز
+a-proj-32	minimal	من في على	من|في|على	project	تقطيع فقط: كلمات الوقف تبقى

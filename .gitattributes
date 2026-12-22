@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+# The data package is SHA-256 checksummed by data/manifest.json.
+# Never apply line-ending conversion to its files.
+data/** -text

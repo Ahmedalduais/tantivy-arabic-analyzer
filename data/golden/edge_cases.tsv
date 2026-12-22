@@ -1,0 +1,37 @@
+id	stage	preset	input	expected	note
+e01	tokenizer	-	<empty>	<empty>	سلسلة فارغة
+e02	tokenizer	-	   \t\n  	<empty>	مسافات ورموز تحكم فقط
+e03	tokenizer	-	؟،؛!؟	<empty>	ترقيم فقط
+e04	tokenizer	-	😀🚀	<empty>	إيموجي فقط
+e05	tokenizer	-	مرحبا\u200cبالعالم	مرحبا|بالعالم	ZWNJ يقسم الرمز (موثق)
+e06	tokenizer	-	مرحبا\u200dبالعالم	مرحبا|بالعالم	ZWJ يقسم الرمز (موثق)
+e07	tokenizer	-	أ	أ	همزة U+0654 تبقى داخل الرمز
+e08	tokenizer	-	َكتاب	َكتاب	حركة بادئة تبقى داخل الرمز
+e09	tokenizer	-	كتابٌ	كتابٌ	حركة لاحقة تبقى داخل الرمز
+e10	tokenizer	-	عربي123English٤٥٦	عربي123English٤٥٦	رمز مختلط واحد
+e11	tokenizer	-	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	رمز لاتيني طويل (500 حرف)
+e12	normalize	-	<empty>	<empty>	فارغ
+e13	normalize	-	ـ	<empty>	تطويل فقط ← فارغ
+e14	normalize	-	َُِ	<empty>	حركات فقط ← فارغ
+e15	normalize	-	كَتَّابٌ	كتاب	تشكيل متراكب (شدة + حركة)
+e16	normalize	-	أ	ا	NFC: ا + همزة فوق ← أ ← ا
+e17	normalize	-	إ	ا	NFC: ا + همزة تحت ← إ ← ا
+e18	normalize	-	آ	ا	NFC: ا + مدة ← آ ← ا
+e19	normalize	-	ؤ	ؤ	NFC: و + همزة فوق ← ؤ (تبقى)
+e20	normalize	-	ئ	ئ	NFC: ي + همزة فوق ← ئ (تبقى)
+e21	normalize	-	٠١٢٣٤٥٦٧٨٩	0123456789	أرقام عربية-هندية
+e22	normalize	-	۰۱۲۳۴۵۶۷۸۹	0123456789	أرقام عربية-هندية ممتدة
+e23	normalize	-	XYZ	xyz	لاتينية كبيرة
+e24	normalize	-	ـكتابـ	كتاب	تطويل في الطرفين
+e25	analyzer	arabic_search	ـ	<empty>	تطويل فقط ← لا رموز
+e26	analyzer	arabic_search	َُِ	<empty>	حركات فقط ← لا رموز
+e27	analyzer	arabic_search	؟،؛	<empty>	ترقيم فقط ← لا رموز
+e28	analyzer	arabic_search	ا	<empty>	كلمة وقف أحادية (ا) ← لا رموز
+e29	analyzer	arabic_search	و	<empty>	كلمة وقف أحادية (و) ← لا رموز
+e30	analyzer	arabic_search	ف	<empty>	كلمة وقف أحادية (ف) ← لا رموز
+e31	analyzer	minimal	ا	ا	بدون فلتر وقف: يبقى ا
+e32	analyzer	arabic_search	كتاب\u200d	كتاب	ZWJ لاحق يُهمل كفاصل
+e33	analyzer	arabic_search	ـكتابـ	كتاب	تطويل طرفي يُزال ← كتاب
+e34	analyzer	arabic_search	ااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااكتاب	ااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااكتاب	رمز طويل (104 أحرف) يعبر المحلل
+e35	analyzer	arabic_search	<empty>	<empty>	سلسلة فارغة
+e36	analyzer	arabic_search	   	<empty>	مسافات فقط

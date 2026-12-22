@@ -1,0 +1,50 @@
+id	input	expected	options	source	note
+s-luc-01	الحسن	حسن	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-02	والحسن	حسن	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-03	بالحسن	حسن	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-04	كالحسن	حسن	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-05	فالحسن	حسن	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-06	للاخر	اخر	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-07	وحسن	حسن	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-08	زوجها	زوج	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-09	ساهدان	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-10	ساهدات	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-11	ساهدون	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-12	ساهدين	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-13	ساهديه	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-14	ساهدية	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-15	ساهده	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-16	ساهدة	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-17	ساهدي	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-18	وساهدون	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-19	ساهدهات	ساهد	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-20	الو	الو	default	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-luc-21	English	English	default;lowercase_latin=false	lucene:TestArabicStemFilter (Apache-2.0)	المدخل خام؛ السلسلة: تطبيع ثم تجذيع خفيف
+s-proj-01	كبيرة	كبير	default	project	تاء مربوطة + لاحقة (Lucene TestArabicAnalyzer)
+s-proj-02	مشروبات	مشروب	default	project	جمع مؤنث سالم (Lucene TestArabicAnalyzer)
+s-proj-03	أمريكيين	امريك	default	project	جمع مذكر سالم + همزة (Lucene TestArabicAnalyzer)
+s-proj-04	امريكي	امريك	default	project	لاحقة ياء (Lucene TestArabicAnalyzer)
+s-proj-05	الكتاب	كتاب	default	project	سابقة التعريف (Lucene TestArabicAnalyzer)
+s-proj-06	المكتبة	مكتب	default	project	تطبيع: المكتبه ← مكتب
+s-proj-07	المكتبات	مكتب	default	project	تعريف + جمع مؤنث سالم
+s-proj-08	المدرسون	مدرس	default	project	تعريف + جمع مذكر سالم
+s-proj-09	المعلمات	معلم	default	project	تعريف + جمع مؤنث سالم
+s-proj-10	مصطفى	مصطف	default	project	بعد التطبيع: مصطفي ← مصطف
+s-proj-11	وبالكتاب	بالكتاب	default	project	تمريرة واحدة (كسلوك Lucene): تُزال «و» فقط ← بالكتاب؛ لا إعادة تجذيع
+s-proj-12	الذين	ذين	default	project	بدون فلتر وقف: ال ← ذين (الفلتر يحذفها في المحلل)
+s-proj-13	أيمانكم	ايمانكم	default	project	تطبيع الهمزة ثم لا تجذيع
+s-proj-14	مكتبه	مكتب	default	project	لاحقة هاء
+s-proj-15	جامعة	جامع	default	project	تاء مربوطة ← ه ثم لاحقة ه
+s-proj-16	الجامعات	جامع	default	project	تعريف + جمع مؤنث سالم
+s-proj-17	الطلاب	طلاب	default	project	تعريف
+s-proj-18	للطلاب	طلاب	default	project	سابقة للـ
+s-proj-19	الرياضة	رياض	default	project	تعريف + تاء مربوطة
+s-proj-20	الموسيقى	موسيق	default	project	تعريف + ألف مقصورة ← ياء ثم لاحقة ياء
+s-proj-21	الزراعة	زراع	default	project	تعريف + تاء مربوطة
+s-proj-22	الطاقة	طاق	default	project	تعريف + تاء مربوطة
+s-proj-23	الرحلات	رحل	default	project	تعريف + جمع مؤنث سالم
+s-proj-24	رحلة	رحل	default	project	تاء مربوطة ← ه ثم لاحقة ه
+s-proj-25	المياه	ميا	default	project	تعريف + لاحقة ه: مياه ← ميا (وكذلك استعلام مياه ← ميا)
+s-proj-26	اللغة	لغ	default	project	ال + لغه ← لغه ← لغ (جذع من حرفين)
+s-proj-27	كتاب	كتاب	default	project	لا تغيير
+s-proj-28	English	English	default;lowercase_latin=false	project	كلمة لاتينية بلا تغيير

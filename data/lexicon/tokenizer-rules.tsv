@@ -1,0 +1,12 @@
+class	codepoints	role	note
+letter_or_digit	char::is_alphanumeric() = Alphabetic + Numeric (N: Nd/Nl/No) (Rust)	word	يشمل الحروف العربية واللاتينية والأرقام العربية-الهندية واللاتينية
+tatweel	U+0640	word	يبقى داخل الرمز؛ يُزيله NormalizationFilter لاحقًا
+arabic_combining_marks	U+064B–U+065F	word	تبقى داخل الرمز ليعيد NFC تركيب الصيغ المفككة؛ 064B–0652 تُحذف لاحقًا
+superscript_alef	U+0670	word	يبقى داخل الرمز؛ يُحذف لاحقًا مع strip_diacritics
+zwnj_zwj	U+200C U+200D	delimiter	قيد v0.1 موثق: يفصل الرمز إلى رمزين (مرشح للتحسين في Icebox)
+arabic_punctuation	U+060C U+061B U+061F U+066A–U+066D	delimiter	الفاصلة والفاصلة المنقوطة والاستفهام العربية وغيرها
+latin_digits_and_punct	ASCII digits are alphanumeric; punctuation is delimiter	mixed	1,234.56 ← ثلاثة رموز؛ a-b ← رمزان
+underscore	U+005F	delimiter	abc_def ← رمزان
+whitespace_and_controls	Unicode White_Space + Cc	delimiter	مسافات، تبويب، CR، LF
+emoji_and_symbols	Unicode So/Sk/Sc etc.	delimiter	الإيموجي ورموز العملات لا تدخل الرموز
+non_arabic_marks	combining marks outside U+064B–U+065F / U+0670	delimiter	مثل U+0301 اللاتيني؛ موثق ومقصود في v0.1

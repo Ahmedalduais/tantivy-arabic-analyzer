@@ -1,0 +1,26 @@
+query_id	query	type	expected_doc_ids	note
+q01	احمد	hamza_alef	d23,d34	همزة الألف (أحمد) واسم منتشر في مستندين
+q02	ابراهيم	hamza_alef_below	d11	همزة تحت الألف (إبراهيم)
+q03	الاثار	alef_madda	d10	ألف ممدودة (الآثار)
+q04	مكتبه	ta_marbuta	d09	تاء مربوطة (المكتبة) ومشتقها (المكتبات) في مستند واحد
+q05	مصطفي	alef_maksura	d34	ألف مقصورة (مصطفى)
+q06	الذكاء الاصطناعي	diacritics_full	d03	مستند مشكول بالكامل + عبارة من كلمتين
+q07	القراءة	diacritics_partial	d24	كلمة مشكولة داخل نص غير مشكول
+q08	كتاب	definite_article	d09	سابقة التعريف (والكتاب ← كتاب)
+q09	مدرسة	waw_prefix	d22	سابقة والتعريف (والمدرسة ← مدرسة)
+q10	معلم	plural_sound_masc	d23	جمع مذكر سالم (المعلمون ← معلم)
+q11	جامعة	ta_marbuta_plural	d21,d24	تاء مربوطة + جمع مؤنث سالم (الجامعات)
+q12	طلاب	prefix_ll	d21	سابقة للـ (للطلاب ← طلاب)
+q13	1368	arabic_indic_digits	d21	أرقام عربية-هندية (١٣٦٨ ← 1368)
+q14	طاقة	ta_marbuta_definite	d16	تاء مربوطة + تعريف (الطاقة ← طاقة)
+q15	مياه	definite_plural_ha_suffix	d15	تعريف + لاحقة هـ (المياه ← مياه ← ميا)
+q16	بحر	definite_singular	d13	تعريف (البحر ← بحر)
+q17	مدن	definite_plural	d26	تعريف جمع (المدن ← مدن)
+q18	رياضة	ta_marbuta_definite	d30	تاء مربوطة + تعريف (الرياضة ← رياضة)
+q19	موسيقي	alef_maksura_definite	d35	ألف مقصورة + تعريف (الموسيقى ← موسيقي)
+q20	اقتصاد	definite_singular	d18	تعريف (الاقتصاد ← اقتصاد)
+q21	زراعة	ta_marbuta_definite	d20	تاء مربوطة + تعريف (الزراعة ← زراعة)
+q22	فلك	definite_singular	d12	تعريف (الفلك ← فلك)
+q23	رحلات	plural_feminine	d27	جمع مؤنث سالم + تعريف (الرحلات ← رحل)
+q24	في من على	stopword_only	<none>	استعلام من كلمات وقف فقط يجب ألا يُرجع شيئًا
+q25	الزرافة	negative	<none>	كلمة غير موجودة في المدونة

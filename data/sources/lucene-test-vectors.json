@@ -1,0 +1,228 @@
+{
+  "source": "Apache Lucene, lucene/analysis/common/src/test/org/apache/lucene/analysis/ar/",
+  "source_url": "https://github.com/apache/lucene/tree/main/lucene/analysis/common/src/test/org/apache/lucene/analysis/ar",
+  "license": "Apache-2.0",
+  "retrieved": "2026-12-21",
+  "normalization_pairs": [
+    {
+      "input": "آجن",
+      "expected": "اجن"
+    },
+    {
+      "input": "أحمد",
+      "expected": "احمد"
+    },
+    {
+      "input": "إعاذ",
+      "expected": "اعاذ"
+    },
+    {
+      "input": "بنى",
+      "expected": "بني"
+    },
+    {
+      "input": "فاطمة",
+      "expected": "فاطمه"
+    },
+    {
+      "input": "روبرـــــت",
+      "expected": "روبرت"
+    },
+    {
+      "input": "مَبنا",
+      "expected": "مبنا"
+    },
+    {
+      "input": "علِي",
+      "expected": "علي"
+    },
+    {
+      "input": "بُوات",
+      "expected": "بوات"
+    },
+    {
+      "input": "ولداً",
+      "expected": "ولدا"
+    },
+    {
+      "input": "ولدٍ",
+      "expected": "ولد"
+    },
+    {
+      "input": "ولدٌ",
+      "expected": "ولد"
+    },
+    {
+      "input": "نلْسون",
+      "expected": "نلسون"
+    },
+    {
+      "input": "هتميّ",
+      "expected": "هتمي"
+    }
+  ],
+  "stemming_pairs": [
+    {
+      "input": "الحسن",
+      "expected": "حسن"
+    },
+    {
+      "input": "والحسن",
+      "expected": "حسن"
+    },
+    {
+      "input": "بالحسن",
+      "expected": "حسن"
+    },
+    {
+      "input": "كالحسن",
+      "expected": "حسن"
+    },
+    {
+      "input": "فالحسن",
+      "expected": "حسن"
+    },
+    {
+      "input": "للاخر",
+      "expected": "اخر"
+    },
+    {
+      "input": "وحسن",
+      "expected": "حسن"
+    },
+    {
+      "input": "زوجها",
+      "expected": "زوج"
+    },
+    {
+      "input": "ساهدان",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدات",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدون",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدين",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهديه",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدية",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهده",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدة",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدي",
+      "expected": "ساهد"
+    },
+    {
+      "input": "وساهدون",
+      "expected": "ساهد"
+    },
+    {
+      "input": "ساهدهات",
+      "expected": "ساهد"
+    },
+    {
+      "input": "الو",
+      "expected": "الو"
+    },
+    {
+      "input": "English",
+      "expected": "English"
+    }
+  ],
+  "analyzer_examples": [
+    {
+      "input": "كبير",
+      "expected": [
+        "كبير"
+      ]
+    },
+    {
+      "input": "كبيرة",
+      "expected": [
+        "كبير"
+      ]
+    },
+    {
+      "input": "مشروب",
+      "expected": [
+        "مشروب"
+      ]
+    },
+    {
+      "input": "مشروبات",
+      "expected": [
+        "مشروب"
+      ]
+    },
+    {
+      "input": "أمريكيين",
+      "expected": [
+        "امريك"
+      ]
+    },
+    {
+      "input": "امريكي",
+      "expected": [
+        "امريك"
+      ]
+    },
+    {
+      "input": "كتاب",
+      "expected": [
+        "كتاب"
+      ]
+    },
+    {
+      "input": "الكتاب",
+      "expected": [
+        "كتاب"
+      ]
+    },
+    {
+      "input": "ما ملكت أيمانكم",
+      "expected": [
+        "ملكت",
+        "ايمانكم"
+      ]
+    },
+    {
+      "input": "الذين ملكت أيمانكم",
+      "expected": [
+        "ملكت",
+        "ايمانكم"
+      ]
+    },
+    {
+      "input": "English text.",
+      "expected": [
+        "english",
+        "text"
+      ]
+    },
+    {
+      "input": "١٢٣٤",
+      "expected": [
+        "1234"
+      ]
+    }
+  ],
+  "extraction_note": "normalization_pairs, stemming_pairs and analyzer_examples are extracted from Apache Lucene TestArabic*.java (Apache-2.0). Custom-stopword and keyword-exclusion test cases are intentionally excluded (out of v0.1.0 scope)."
+}

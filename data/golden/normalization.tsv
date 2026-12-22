@@ -1,0 +1,44 @@
+id	input	expected	options	source	note
+n-luc-01	آجن	اجن	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-02	أحمد	احمد	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-03	إعاذ	اعاذ	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-04	بنى	بني	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-05	فاطمة	فاطمه	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-06	روبرـــــت	روبرت	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-07	مَبنا	مبنا	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-08	علِي	علي	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-09	بُوات	بوات	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-10	ولداً	ولدا	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-11	ولدٍ	ولد	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-12	ولدٌ	ولد	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-13	نلْسون	نلسون	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-luc-14	هتميّ	هتمي	default	lucene:TestArabicNormalizationFilter (Apache-2.0)	زوج اختبار من Lucene
+n-proj-01	ٱلْكِتَاب	الكتاب	default	project	ألف الوصل U+0671 + تشكيل (امتداد فوق Lucene)
+n-proj-02	هَٰذَا	هذا	default	project	ألف خنجرية U+0670 (امتداد فوق Lucene)
+n-proj-03	مَكْتَبَة	مكتبه	default	project	توحيد التاء المربوطة مع التشكيل
+n-proj-04	مُصْطَفَى	مصطفي	default	project	توحيد الألف المقصورة مع التشكيل
+n-proj-05	الْأَسْئِلَة	الاسئله	default	project	ؤ/ئ تبقى كما هي
+n-proj-06	سُؤَال	سؤال	default	project	الهمزة على الواو لا تُوحَّد
+n-proj-07	رَئِيس	رئيس	default	project	الهمزة على الياء لا تُوحَّد
+n-proj-08	٠١٢٣٤٥٦٧٨٩	0123456789	default	project	أرقام عربية-هندية U+0660–U+0669
+n-proj-09	۰۱۲۳۴۵۶۷۸۹	0123456789	default	project	أرقام عربية-هندية ممتدة U+06F0–U+06F9
+n-proj-10	Hello	hello	default	project	حروف لاتينية كبيرة ← صغيرة
+n-proj-11	RUST	rust	default	project	حروف لاتينية كبيرة ← صغيرة
+n-proj-12	أحمد	احمد	default	project	NFC يعيد تركيب (ا + همزة فوق) ← أ ← ا
+n-proj-13	إبراهيم	ابراهيم	default	project	NFC يعيد تركيب (ا + همزة تحت) ← إ ← ا
+n-proj-14	آدم	ادم	default	project	NFC يعيد تركيب (ا + مدة) ← آ ← ا
+n-proj-15	ئ	ئ	default	project	NFC يعيد تركيب (ي + همزة فوق) ← ئ (تبقى)
+n-proj-16	َُِ	<empty>	default	project	حركات فقط ← رمز فارغ
+n-proj-17	ـ	<empty>	default	project	تطويل فقط ← رمز فارغ
+n-proj-18	<empty>	<empty>	default	project	سلسلة فارغة
+n-proj-19	كِتَاب	كِتَاب	default;strip_diacritics=false	project	تعطيل إزالة التشكيل
+n-proj-20	هَٰذَا	هَٰذَا	default;strip_diacritics=false	project	تعطيل إزالة التشكيل يُبقي الألف الخنجرية
+n-proj-21	كـــتاب	كـــتاب	default;strip_tatweel=false	project	تعطيل إزالة التطويل
+n-proj-22	أحمد	أحمد	default;normalize_alef=false	project	تعطيل توحيد الألف
+n-proj-23	ٱلْكِتَاب	ٱلكتاب	default;normalize_alef=false	project	تعطيل توحيد الألف يُبقي ٱ
+n-proj-24	فاطمة	فاطمة	default;normalize_ta_marbuta=false	project	تعطيل توحيد التاء المربوطة
+n-proj-25	بنى	بنى	default;normalize_alef_maksura=false	project	تعطيل توحيد الألف المقصورة
+n-proj-26	Hello	Hello	default;lowercase_latin=false	project	تعطيل تصغير اللاتينية
+n-proj-27	١٢٣	١٢٣	default;normalize_digits=false	project	تعطيل توحيد الأرقام
+n-proj-28	۱۲۳	۱۲۳	default;normalize_digits=false	project	تعطيل توحيد الأرقام
+n-proj-29	أَحْمَد	أَحْمَد	default;strip_diacritics=false;normalize_alef=false	project	تعطيل خيارين معًا

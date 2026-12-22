@@ -1,0 +1,278 @@
+{
+  "name": "tantivy-arabic-analyzer-data",
+  "version": "1.0.0",
+  "generated_at": "2026-12-22T18:42:50Z",
+  "builder": "data/tools/build_data.py",
+  "retrieved": "2026-12-21",
+  "sources": [
+    {
+      "file": "sources/lucene-stopwords.txt",
+      "origin": "https://github.com/apache/lucene/blob/main/lucene/analysis/common/src/resources/org/apache/lucene/analysis/ar/stopwords.txt",
+      "license": "BSD (Jacques Savoy; see LICENSES/BSD-3-Clause.txt)",
+      "retrieved": "2026-12-21",
+      "notes": "119 مدخلًا خامًا غير مُطبَّع؛ الترويسة الأصلية محفوظة"
+    },
+    {
+      "file": "sources/stopwords-iso-ar.json",
+      "origin": "https://github.com/stopwords-iso/stopwords-iso/blob/master/stopwords-iso.json (key: ar)",
+      "license": "MIT (c) 2020 Gene Diaz; LICENSES/MIT-stopwords-iso.txt",
+      "retrieved": "2026-12-21",
+      "notes": "480 مدخلًا خامًا (منها 112 مشكولًا وعلامات ترقيم)"
+    },
+    {
+      "file": "sources/lucene-test-vectors.json",
+      "origin": "https://github.com/apache/lucene/tree/main/lucene/analysis/common/src/test/org/apache/lucene/analysis/ar",
+      "license": "Apache-2.0; LICENSES/Apache-2.0.txt",
+      "retrieved": "2026-12-21",
+      "notes": "14 زوج تطبيع + 21 زوج تجذيع + 12 مثال محلل مستخرجة من TestArabic*.java"
+    },
+    {
+      "file": "sources/curated-stopwords-additions.txt",
+      "origin": "project-original",
+      "license": "MIT OR Apache-2.0",
+      "retrieved": "2026-12-21",
+      "notes": "49 كلمة وظيفية أصلية تُدمج مع قائمة Lucene"
+    },
+    {
+      "file": "eval/corpus.tsv",
+      "origin": "project-original",
+      "license": "MIT OR Apache-2.0",
+      "retrieved": "2026-12-21",
+      "notes": "40 مستندًا عربيًا أصليًا في 12 مجالًا"
+    },
+    {
+      "file": "eval/queries.tsv",
+      "origin": "project-original",
+      "license": "MIT OR Apache-2.0",
+      "retrieved": "2026-12-21",
+      "notes": "25 استعلامًا: 23 إيجابيًا + كلمات وقف فقط + سلبي"
+    },
+    {
+      "file": "eval/README.md",
+      "origin": "project-original",
+      "license": "MIT OR Apache-2.0",
+      "retrieved": "2026-12-21",
+      "notes": "بروتوكول التقييم وشرح الأنواع وqrels"
+    }
+  ],
+  "counts": {
+    "meta": 4,
+    "sources": 7,
+    "lexicon_normalization": 65,
+    "lexicon_tokenizer": 11,
+    "stopwords": 648,
+    "default_stopwords": 137,
+    "normalization_cases": 43,
+    "stemming_cases": 49,
+    "tokenizer_cases": 30,
+    "analyzer_cases": 44,
+    "edge_cases": 36,
+    "corpus": 40,
+    "queries": 25,
+    "qrels": 25
+  },
+  "stopwords": {
+    "lucene_raw": 119,
+    "lucene_normalized": 88,
+    "iso_raw": 480,
+    "iso_normalized_alnum": 432,
+    "curated_additions": 49,
+    "default": 137
+  },
+  "validation": {
+    "lucene_normalization_pairs_passed": 14,
+    "lucene_stemming_pairs_passed": 21,
+    "lucene_analyzer_examples_passed": 12,
+    "normalization_idempotent": true,
+    "light_stemming_idempotent": false,
+    "light_stemming_non_idempotent_examples": [
+      "وبالكتاب -> بالكتاب -> كتاب"
+    ],
+    "positive_queries": 23,
+    "positive_queries_exact_match_set": 23,
+    "negative_queries": 2,
+    "baseline_any_token_hits": 0,
+    "baseline_upper_bound_recall": 0.0,
+    "baseline_hit_queries": [],
+    "failures": []
+  },
+  "sqlite": {
+    "path": "data/arabic-data.sqlite",
+    "bytes": 184320,
+    "sha256": "fd6cd90d00b6e8ed6b24b06a124378e9302d005897312b4f80f02890a6502e91",
+    "tables": {
+      "meta": 4,
+      "sources": 7,
+      "lexicon_normalization": 65,
+      "lexicon_tokenizer": 11,
+      "stopwords": 648,
+      "default_stopwords": 137,
+      "normalization_cases": 43,
+      "stemming_cases": 49,
+      "tokenizer_cases": 30,
+      "analyzer_cases": 44,
+      "edge_cases": 36,
+      "corpus": 40,
+      "queries": 25,
+      "qrels": 25
+    }
+  },
+  "files": [
+    {
+      "path": "data/LICENSES/Apache-2.0.txt",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "data/LICENSES/BSD-3-Clause.txt",
+      "bytes": 1952,
+      "sha256": "635c714fa2b8cb49da8c67b4b7360934b0fb1c85a3d82d66bf7f71256b53ac04"
+    },
+    {
+      "path": "data/LICENSES/MIT-stopwords-iso.txt",
+      "bytes": 1076,
+      "sha256": "7f2982f30e863a3c9826dcc51e1ad895d2a78b1f55d4398d0f5eb9b5c0631f13"
+    },
+    {
+      "path": "data/README.md",
+      "bytes": 13643,
+      "sha256": "7746968ead41785a0e9638689ab2667ac157668697ff6ab959df46b22c84895e"
+    },
+    {
+      "path": "data/arabic-data.sqlite",
+      "bytes": 184320,
+      "sha256": "fd6cd90d00b6e8ed6b24b06a124378e9302d005897312b4f80f02890a6502e91"
+    },
+    {
+      "path": "data/eval/README.md",
+      "bytes": 6592,
+      "sha256": "23c59b810038c12ea069d37f51ae87dbed9b7dabd2c6ee216914d519b64ce8d3"
+    },
+    {
+      "path": "data/eval/corpus.tsv",
+      "bytes": 9874,
+      "sha256": "6985dd25982380a6a48f0b042db62765e1fa09a42897f3f1689bf86152bf6ea8"
+    },
+    {
+      "path": "data/eval/qrels.tsv",
+      "bytes": 276,
+      "sha256": "d0369a4f049137d7366110051f077d43bc544c2db6ea4b62346eb7284f288263"
+    },
+    {
+      "path": "data/eval/queries.tsv",
+      "bytes": 2379,
+      "sha256": "5d88fc207856bac9606cb755907ab6ce45444843da0333f45cf0b166e6ef6415"
+    },
+    {
+      "path": "data/golden/analyzer.tsv",
+      "bytes": 6071,
+      "sha256": "40e673605b472b962b5aad8749478c0e440683075c279d2bb164fa01310a7dc0"
+    },
+    {
+      "path": "data/golden/edge_cases.tsv",
+      "bytes": 4108,
+      "sha256": "ffe765e941d55970136afc236b8c732f7aaf785a72d2fe4d0f9b9a4299723847"
+    },
+    {
+      "path": "data/golden/normalization.tsv",
+      "bytes": 4756,
+      "sha256": "1b6b30f507494eee94b2955e0b3de5964e1d62fe4e54b9005d898a1dbbffe5f4"
+    },
+    {
+      "path": "data/golden/stemming.tsv",
+      "bytes": 5962,
+      "sha256": "87c913e7a47158031b46ac52e3c5c80b8beadb6ed4e4e051ca20964370345a6c"
+    },
+    {
+      "path": "data/golden/tokenizer.tsv",
+      "bytes": 3596,
+      "sha256": "116c1e12263d5740671dfb68f34328a1ed84ec51386095d376a1967286475cdb"
+    },
+    {
+      "path": "data/lexicon/normalization-map.tsv",
+      "bytes": 8171,
+      "sha256": "392db5156cd382cdc38beb8eac969b652b7a1df119cc58fbb3a468863f9405b9"
+    },
+    {
+      "path": "data/lexicon/tokenizer-rules.tsv",
+      "bytes": 1449,
+      "sha256": "a25fb0ad677a49ba3a35a12636ee4cef922aafeaf122cf1f17729d6f66e121e0"
+    },
+    {
+      "path": "data/sources/README.md",
+      "bytes": 3638,
+      "sha256": "62fd48812e617569c5c0c13781d2d4d5ebfc3074d14cec7e45130ecb9f2d21f0"
+    },
+    {
+      "path": "data/sources/curated-stopwords-additions.txt",
+      "bytes": 731,
+      "sha256": "289b02081c7dcc72afef58b540cc152c90f078de816697f86a158d925bb7f81a"
+    },
+    {
+      "path": "data/sources/lucene-stopwords.txt",
+      "bytes": 1247,
+      "sha256": "339203f17bca429685d2b8c7b1cbcf3578a9da7b56971d8a01e37dc0b8361be5"
+    },
+    {
+      "path": "data/sources/lucene-test-vectors.json",
+      "bytes": 4502,
+      "sha256": "d54b31cf4fc367ad9ef76353c6ba397136ace5ca477f9510b2740eb9305af7ca"
+    },
+    {
+      "path": "data/sources/stopwords-iso-ar.json",
+      "bytes": 6258,
+      "sha256": "09231722355e68de0bda00a508da017d9338d1e53062e251676091f5969aa602"
+    },
+    {
+      "path": "data/stopwords/default-ar.txt",
+      "bytes": 1033,
+      "sha256": "de8e9aad341a8e8d0655b2b10d0f6977030d48b14f43562837b7c95afc78afe6"
+    },
+    {
+      "path": "data/stopwords/iso-ar-normalized.txt",
+      "bytes": 3577,
+      "sha256": "05630167de9bdc718ebfd0bcd7ecf6cfe06b8dc35c9f3db43563bd32631d95e7"
+    },
+    {
+      "path": "data/stopwords/iso-ar-raw.txt",
+      "bytes": 4335,
+      "sha256": "549b7548947f15f3be1528cb222496ca4f8cfb38822ba2ea1ec514ae9e773c11"
+    },
+    {
+      "path": "data/stopwords/lucene-ar-normalized.txt",
+      "bytes": 612,
+      "sha256": "9db02370324799345e8076c4104153297b05cd876ea4b0f2780b3e67af450945"
+    },
+    {
+      "path": "data/stopwords/lucene-ar-raw.txt",
+      "bytes": 1247,
+      "sha256": "339203f17bca429685d2b8c7b1cbcf3578a9da7b56971d8a01e37dc0b8361be5"
+    },
+    {
+      "path": "data/stopwords/merged-normalized.tsv",
+      "bytes": 7237,
+      "sha256": "172133dc962ea24abefa4ee0e8f01591d716c3acfb2430dd33802dfee166c793"
+    },
+    {
+      "path": "data/stopwords/variants.tsv",
+      "bytes": 15181,
+      "sha256": "613446e0e16efc7e66f9c67811dff2dc2117f9a4d85357c49539888baca6b7c4"
+    },
+    {
+      "path": "data/tools/build_data.py",
+      "bytes": 51078,
+      "sha256": "6a822e47284de97c0984bae7c1ad85c96a3baf64c58a8e09039e52baa8c63ffb"
+    },
+    {
+      "path": "data/tools/validate_data.py",
+      "bytes": 18387,
+      "sha256": "4c579f8cd25aff4bd5b2eec4ea7c28c61960eac5adc58264f52f2fd0b9f21305"
+    }
+  ],
+  "notes": [
+    "ملفات eval/corpus.tsv و eval/queries.tsv أصلية وليست مولّدة؛ يتحقق البنّاء منها فقط. أما eval/qrels.tsv فمولّد.",
+    "golden/*.tsv تُعاد كتابتها من المرجع البرمجي في هذا الملف؛ عدّل المرجع/القوائم ثم أعد التشغيل.",
+    "SQLite مرآة استعلامية؛ المصدر القانوني هو TSV والملفات النصية.",
+    "التجذيع الخفيف ليس idempotent دائمًا (مثال: وبالكتاب ← بالكتاب ← كتاب)؛ التطبيع idempotent."
+  ]
+}
