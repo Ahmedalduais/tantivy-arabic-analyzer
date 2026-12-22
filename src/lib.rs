@@ -15,26 +15,31 @@
 //!   preserving byte offsets and dropping tokens that become empty. Ta marbuta
 //!   (`ة`) and alef maksura (`ى`) are preserved by default because unifying
 //!   them can corrupt meaning; both mappings are opt-in.
+//! - [`StopWordFilter`]: a Tantivy token filter that drops tokens matching an
+//!   embedded list of 137 normalized Arabic stop words ([`AR_STOPWORDS`]),
+//!   with custom-list, default/ISO-list toggle, and whole-filter disable
+//!   options. It is designed to run after [`NormalizationFilter`] and keeps
+//!   offsets and positions of surviving tokens unchanged.
 //!
-//! Stop-word filtering, stemming, and the assembled analyzer are planned for
-//! v0.1.0.
+//! Stemming and the assembled analyzer are planned for v0.1.0.
 //!
 //! # Example
 //!
 //! ```
 //! use tantivy::tokenizer::TextAnalyzer;
-//! use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter};
+//! use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter, StopWordFilter};
 //! use tantivy_tokenizer_api::TokenStream;
 //!
 //! let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
 //!     .filter(NormalizationFilter::default())
+//!     .filter(StopWordFilter::default())
 //!     .build();
 //! let mut stream = analyzer.token_stream("الْأَسْئِلَةُ في المَكْتَبَةِ");
 //! let mut tokens = Vec::new();
 //! while let Some(token) = stream.next() {
 //!     tokens.push(token.text.clone());
 //! }
-//! assert_eq!(tokens, ["الاسئلة", "في", "المكتبة"]);
+//! assert_eq!(tokens, ["الاسئلة", "المكتبة"]);
 //! ```
 //!
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy
@@ -42,9 +47,13 @@
 #![forbid(unsafe_code)]
 
 pub mod normalize;
+pub mod stopwords;
 pub mod tokenizer;
 
 pub use normalize::{NormalizationFilter, NormalizationTokenStream, NormalizationTokenizer};
+pub use stopwords::{
+    AR_STOPWORDS, ISO_AR_STOPWORDS, StopWordFilter, StopWordTokenStream, StopWordTokenizer,
+};
 pub use tokenizer::{ArabicTokenStream, ArabicTokenizer};
 
 #[cfg(test)]

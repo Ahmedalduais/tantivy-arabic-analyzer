@@ -3,11 +3,10 @@
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** early development (v0.0.1). `ArabicTokenizer` is implemented, and
-> `NormalizationFilter` covers NFC, diacritics and tatweel removal, and letter
-> equivalences. Stop-word filtering, stemming, `ArabicAnalyzer`, and the
-> optional Snowball stemmer are planned for v0.1.0. The crate has not been
-> published to crates.io.
+> **Status:** early development (v0.0.1). `ArabicTokenizer`,
+> `NormalizationFilter`, and `StopWordFilter` are implemented. Stemming,
+> `ArabicAnalyzer`, and the optional Snowball stemmer are planned for v0.1.0.
+> The crate has not been published to crates.io.
 
 ## Usage
 
@@ -94,6 +93,56 @@ matches. The remaining differences are intentional project extensions:
 
 Both implementations keep `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`).
 
+### Stop-word filtering
+
+`StopWordFilter` runs after normalization and drops whole tokens that match a
+stop-word list:
+
+```rust
+use tantivy::tokenizer::TextAnalyzer;
+use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter, StopWordFilter};
+use tantivy_tokenizer_api::TokenStream;
+
+let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
+    .filter(NormalizationFilter::default())
+    .filter(StopWordFilter::default())
+    .build();
+let mut stream = analyzer.token_stream("الكتابُ في المكتبةِ على الطاولةِ");
+let mut tokens = Vec::new();
+while let Some(token) = stream.next() {
+    tokens.push(token.text.clone());
+}
+assert_eq!(tokens, ["الكتاب", "المكتبة", "الطاولة"]);
+```
+
+By default the filter is enabled and uses the embedded 137-word list
+`AR_STOPWORDS` from `data/stopwords/default-ar.txt` (88 normalized Lucene
+entries plus 49 curated additions). Matching uses `HashSet` lookups (O(1)
+average): the token text is checked literally first, then a lookup-canonical
+form (crate-default normalization plus `ى → ي`, **never** `ة → ه`) is checked.
+That keeps `على` and `إلى` matching the normalized list while keeping `مكتبة`
+and `مكتبه` distinct. Surviving tokens keep their original offsets, positions,
+and position lengths.
+
+- `StopWordFilter::default()` / `StopWordFilter::new()`: enabled with
+  `AR_STOPWORDS`.
+- `.with_iso_stopwords(true)`: also enable the optional 432-word
+  `ISO_AR_STOPWORDS` list from `data/stopwords/iso-ar-normalized.txt` (off by
+  default).
+- `.with_stopwords(["..."])`: replace the configured lists with custom words
+  (disables the default and ISO lists).
+- `.add_stopwords(["..."])`: add custom words to the configured lists.
+- `.with_default_stopwords(false)`: turn off the embedded default list while
+  keeping custom words and the ISO setting.
+- `.with_enabled(false)`: bypass the filter completely; every token passes.
+
+Try the demo, which prints the paragraph before and after filtering, the number
+of removed stop words, and the optional ISO-list difference:
+
+```bash
+cargo run --example stopwords_demo
+```
+
 Try it in the terminal with the test CLI:
 
 ```bash
@@ -105,30 +154,31 @@ cargo run -p tantivy-arabic-cli -- "الكتابُ في المكتبةِ"
 ```
 
 Compare the tokenizer's output with Tantivy's `SimpleTokenizer`, print the
-normalization table of 20 words, or compare normalization with Lucene's
-`ArabicNormalizer`:
+normalization table of 20 words, compare normalization with Lucene's
+`ArabicNormalizer`, or run the stop-word demo:
 
 ```bash
 cargo run --example compare_simple_tokenizer
 cargo run --example normalize_demo
 cargo run --example compare_lucene_normalization
+cargo run --example stopwords_demo
 ```
 
 ## Planned scope (v0.1.0)
 
-- Stop-word filtering with a built-in default list (137 entries) and custom
-  lists.
 - Light stemming modeled on Lucene's Arabic stemmer, plus optional Snowball
   stemming behind the `snowball` feature.
 - `ArabicAnalyzer` with a builder, presets, and one-line Tantivy registration.
 
 ## Repository layout
 
-- `src/` — Rust crate (`tokenizer.rs` and `normalize.rs` available at this stage).
+- `src/` — Rust crate (`tokenizer.rs`, `normalize.rs`, and `stopwords.rs`
+  available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
 - `examples/` — runnable examples (tokenizer comparison, normalization demo,
-  Lucene normalization comparison).
-- `tests/` — integration tests, including golden tokenizer and normalization vectors.
+  Lucene normalization comparison, stop-word demo).
+- `tests/` — integration tests, including golden tokenizer and normalization
+  vectors and stop-word position/data checks.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
   licenses, and build/validation scripts. See [`data/README.md`](data/README.md).

@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from Lucene's `ArabicNormalizer` (12/14 pairs match by default; 14/14 with
   both `ة` and `ى` mappings enabled; U+0671, U+0670, digits, Latin case, and
   NFC are documented extensions).
+- `StopWordFilter`, a Tantivy token filter that drops whole stop-word tokens
+  after normalization using O(1) `HashSet` lookups. The embedded default list
+  `AR_STOPWORDS` has 137 normalized words from `data/stopwords/default-ar.txt`
+  (88 normalized Lucene + 49 curated). The optional 432-word
+  `ISO_AR_STOPWORDS` list is off by default. Builder options cover custom
+  replacement (`with_stopwords`), additions (`add_stopwords`), default/ISO
+  toggles, and disabling the filter completely. Lookup canonicalization adds
+  `ى → ي` for list compatibility without unifying `ة`, and surviving tokens
+  keep their offsets and positions. See `examples/stopwords_demo.rs`.
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.
