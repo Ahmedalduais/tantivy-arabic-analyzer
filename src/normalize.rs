@@ -321,7 +321,7 @@ fn fold_digit(c: char) -> char {
 
 /// Writes the normalized form of `input` into `out`, replacing any previous
 /// content of `out`.
-fn normalize_into(input: &str, filter: &NormalizationFilter, out: &mut String) {
+pub(crate) fn normalize_into(input: &str, filter: &NormalizationFilter, out: &mut String) {
     out.clear();
     out.reserve(input.len());
     // NFC runs first and unconditionally: decomposed forms such as
