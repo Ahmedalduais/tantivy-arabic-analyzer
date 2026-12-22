@@ -282,7 +282,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 
 ## 8) لوحة التقدم
 
-**الحالة العامة للمشروع:** 🟨 قيد العمل (S6 مكتمل 🟩 بتاريخ 2026-12-23 مع CI أخضر: التشغيل [51179085741](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51179085741)؛ S7 — تجميع ArabicAnalyzer وتسجيله قيد العمل — بدأ 2026-12-23 بعد رد المالك على أسئلة S6: Snowball يبقى خيارًا اختياريًا واعتمادية إضافية)
+**الحالة العامة للمشروع:** 🟨 قيد العمل (S7 مكتمل 🟩 بتاريخ 2026-12-23 مع CI أخضر: التشغيل [51182534021](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51182534021)؛ S8 — التكامل الفعلي مع Tantivy 0.27 وQueryParser لم يبدأ بعد بانتظار رد المالك على أسئلة التغذية الراجعة لـ S7)
 
 | # | السبرنت | الهدف في سطر | الحالة | بدأ | انتهى | المخرَج |
 |---|---|---|---|---|---|---|
@@ -293,7 +293,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 | S4 | كلمات الوقف | حذف الكلمات الشائعة | 🟩 | 2026-12-22 | 2026-12-22 | StopWordFilter + 442 افتراضية (Lucene+مضافة+ISO؛ كانت 137 ثم أُضيفت ISO بقرار المالك 2026-12-23) + مثال عرض |
 | S5 | التجذيع الخفيف | تقصير الكلمات للسوابق/اللواحق | 🟩 | 2026-12-23 | 2026-12-23 | StemmerFilter + light_stem + جدول 40 كلمة (مقارنة Lucene 40/40) + 86 اختبارًا |
 | S6 | Snowball اختياري | feature اختياري | 🟩 | 2026-12-23 | 2026-12-23 | StemmerKind::Snowball + snowball_stem + جدول مقارنة 15 كلمة (Light/Snowball) + 87 اختبارًا افتراضيًا / 100 مع feature + CI أخضر |
-| S7 | تجميع ArabicAnalyzer | Builder + تسجيل | 🟨 | 2026-12-23 | — | مثال basic |
+| S7 | تجميع ArabicAnalyzer | Builder + تسجيل | 🟩 | 2026-12-23 | 2026-12-23 | ArabicAnalyzer + Builder + Config + presets (arabic_search/lucene_compatible/minimal) + تسجيل Tantivy + مثال basic + 107 اختبارًا افتراضيًا / 121 مع feature + CI أخضر |
 | S8 | تكامل Tantivy + QueryParser | بحث فعلي يجد الصيغ المختلفة | ⬜ | — | — | مثال search |
 | S9 | الحالات الحدّية والصلابة | لا panics ولا offsets فاسدة | ⬜ | — | — | تقرير proptest |
 | S10 | التكوين والتجربة | presets وتركيبات خيارات | ⬜ | — | — | README الخيارات |
@@ -566,7 +566,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 ---
 
 ### S7 — تجميع ArabicAnalyzer وتسجيله
-- **الحالة:** 🟨 | **المدة:** 1–2 يوم | **ابدأ:** 2026-12-23 | **انتهى:** —
+- **الحالة:** 🟩 | **المدة:** 1–2 يوم | **ابدأ:** 2026-12-23 | **انتهى:** 2026-12-23
 - **هدف السبرنت:** تجميع المراحل في محلل واحد سهل الاستخدام.
 - **المخرَج:** `src/analyzer.rs` + `src/config.rs` + `examples/basic.rs` + `tests/analyzer_chain.rs`.
 
@@ -587,7 +587,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 - [x] 🟩 doctest في `lib.rs` ينجح (`cargo test --doc`).
 - [x] 🟩 `cargo run --example basic` يعمل.
 
-> **ملاحظة تنفيذ S7 (2026-12-23):** أُنجزت المهام وبوابة القبول محليًا: `ArabicAnalyzer` + `ArabicAnalyzerBuilder` + `ArabicAnalyzerConfig` (في `src/analyzer.rs` و`src/config.rs`) مع سلسلة ثابتة ArabicTokenizer ← NormalizationFilter ← StopWordFilter ← StemmerFilter، وتطبيق `Tokenizer`/`TokenStream` يعمل مع Tantivy وتسجيل بسطر واحد `index.tokenizers().register("arabic", analyzer)`، و`Clone + Send + Sync + 'static` مثبتة باختبار compile-time. الـ presets: `arabic_search` (= `Default`: خيارات التطبيع السبع كلها مفعّلة بما فيها `ة→ه` و`ى→ي`، 442 كلمة وقف، التجذيع الخفيف)، `lucene_compatible` (قائمة Lucene المطبَّعة 88 المُصدَّرة `LUCENE_AR_STOPWORDS`) و`minimal` (تقطيع فقط بلا NFC/تطبيع/وقف/تجذيع). الاختبارات: **107 اختبارًا** افتراضيًا (25 وحدة + 10 analyzer_chain + 20 تطبيع + 0 snowball + 12 تجذيع + 10 وقف + 11 مقطّع + 2 وحدة CLI + 3 تكامل CLI + 14 doctests) و**121** مع `--features snowball` (27 + 11 + 20 + 9 + 12 + 10 + 11 + 2 + 3 + 16). البوابات: fmt/clippy (افتراضي وسنوبول) نظيف، `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps` نظيف (افتراضي ومع snowball)، `cargo run --example basic` يطبع: `والكتابُ | في | المكتبةِ` ← `والكتاب | في | المكتبه` ← `والكتاب | المكتبه` ← `كتاب | مكتب`، `validate_data.py` ← `DATA PACKAGE VALID` وبلا تغيير في `data/`، و`cargo tree` الافتراضي بلا `tantivy-stemmers`. الفرع `sprint/S7-analyzer` والوسم `sprint-7`، وCI يُسجَّل في commit الإغلاق بعد الدفع.
+> **ملاحظة تنفيذ S7 (2026-12-23):** أُنجزت المهام وبوابة القبول محليًا: `ArabicAnalyzer` + `ArabicAnalyzerBuilder` + `ArabicAnalyzerConfig` (في `src/analyzer.rs` و`src/config.rs`) مع سلسلة ثابتة ArabicTokenizer ← NormalizationFilter ← StopWordFilter ← StemmerFilter، وتطبيق `Tokenizer`/`TokenStream` يعمل مع Tantivy وتسجيل بسطر واحد `index.tokenizers().register("arabic", analyzer)`، و`Clone + Send + Sync + 'static` مثبتة باختبار compile-time. الـ presets: `arabic_search` (= `Default`: خيارات التطبيع السبع كلها مفعّلة بما فيها `ة→ه` و`ى→ي`، 442 كلمة وقف، التجذيع الخفيف)، `lucene_compatible` (قائمة Lucene المطبَّعة 88 المُصدَّرة `LUCENE_AR_STOPWORDS`) و`minimal` (تقطيع فقط بلا NFC/تطبيع/وقف/تجذيع). الاختبارات: **107 اختبارًا** افتراضيًا (25 وحدة + 10 analyzer_chain + 20 تطبيع + 0 snowball + 12 تجذيع + 10 وقف + 11 مقطّع + 2 وحدة CLI + 3 تكامل CLI + 14 doctests) و**121** مع `--features snowball` (27 + 11 + 20 + 9 + 12 + 10 + 11 + 2 + 3 + 16). البوابات: fmt/clippy (افتراضي وسنوبول) نظيف، `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps` نظيف (افتراضي ومع snowball)، `cargo run --example basic` يطبع: `والكتابُ | في | المكتبةِ` ← `والكتاب | في | المكتبه` ← `والكتاب | المكتبه` ← `كتاب | مكتب`، `validate_data.py` ← `DATA PACKAGE VALID` وبلا تغيير في `data/`، و`cargo tree` الافتراضي بلا `tantivy-stemmers`. الفرع `sprint/S7-analyzer` عند الـ commit `c0f76ad` موسوم `sprint-7`، ودُمج في `main` بالـ commit `2cdd005`. CI التشغيل [51182534021](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51182534021) أخضر بالكامل: `Test (stable)` ✓، `Test (1.88.0)` ✓ (MSRV متحقق في CI)، `Validate data package` ✓ (مصفوفة CI الحالية تختبر البناء الافتراضي؛ توسيع CI لـ `--features snowball`/`--all-features` مخطَّط في S12/S14).
 
 **عرض السبرنت:** تشغيل مثال `basic` وطباعة الرموز.
 **أسئلة التغذية الراجعة:** هل تفضّل Builder كما في المثال أم Config struct مباشرة؟ هل أسماء الـ presets مناسبة؟
@@ -981,4 +981,4 @@ git merge --no-ff sprint/S<N>-short-name
 6. أنشئ commit ووسم `sprint-<N>`، وسجّل الاسترجاع في القسم 10.
 7. لا تبدأ السبرنت التالي قبل رد المالك على أسئلة التغذية الراجعة (أو موافقته على المتابعة).
 
-**ابدأ من: S7 — تجميع ArabicAnalyzer وتسجيله.** (قيد العمل: بدأ 2026-12-23 بعد رد المالك على أسئلة S6: Snowball يبقى خيارًا اختياريًا واعتمادية إضافية؛ لا يُعلَّم 🟩 إلا بعد CI أخضر.)
+**ابدأ من: S8 — التكامل الفعلي مع Tantivy 0.27 وQueryParser.** (S7 مكتمل 🟩 بتاريخ 2026-12-23 مع CI أخضر: التشغيل [51182534021](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51182534021)؛ وفق القاعدة 7 لا يبدأ S8 قبل رد المالك على أسئلة التغذية الراجعة لـ S7 أو موافقته على المتابعة.)
