@@ -4,9 +4,9 @@ Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
 > **Status:** early development (v0.0.1). `ArabicTokenizer`,
-> `NormalizationFilter`, and `StopWordFilter` are implemented. Stemming,
-> `ArabicAnalyzer`, and the optional Snowball stemmer are planned for v0.1.0.
-> The crate has not been published to crates.io.
+> `NormalizationFilter`, `StopWordFilter`, and `StemmerFilter` (light stemming)
+> are implemented. `ArabicAnalyzer` and the optional Snowball stemmer are
+> planned for v0.1.0. The crate has not been published to crates.io.
 
 ## Usage
 
@@ -145,6 +145,64 @@ of removed stop words, and the ISO list on its own:
 cargo run --example stopwords_demo
 ```
 
+### Light stemming
+
+`StemmerFilter` shortens each normalized token with a light Arabic stemmer that
+is a literal translation of Apache Lucene's `ArabicStemmer` (Apache-2.0), the
+same reference used by `data/golden/stemming.tsv`:
+
+```rust
+use tantivy::tokenizer::TextAnalyzer;
+use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter, StemmerFilter};
+use tantivy_tokenizer_api::TokenStream;
+
+let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
+    .filter(NormalizationFilter::default())
+    .filter(StemmerFilter::default())
+    .build();
+let mut stream = analyzer.token_stream("وَالْكِتَابُ في الْمَكْتَبَةِ");
+let mut tokens = Vec::new();
+while let Some(token) = stream.next() {
+    tokens.push(token.text.clone());
+}
+assert_eq!(tokens, ["كتاب", "في", "مكتب"]);
+```
+
+The algorithm is a single pass over two ordered tables; lengths are counted in
+Unicode characters (`char`s):
+
+1. **Prefix** (first match removed, then the prefix pass stops): `ال`, `وال`,
+   `بال`, `كال`, `فال`, `لل`, and the single-letter conjunction `و`. Bare `ب`,
+   `ك`, and `ف` are not prefixes. `و` requires at least 4 characters; any other
+   prefix requires at least its length + 2 characters.
+2. **Suffix** (every table entry is checked in order in the same scan, so more
+   than one suffix can be removed): `ها`, `ان`, `ات`, `ون`, `ين`, `يه`, `ية`,
+   `ه`, `ة`, `ي`. A suffix is removed only when at least its length + 2
+   characters remain, so at least two characters always survive.
+
+The filter never drops a token and leaves `offset_from`, `offset_to`,
+`position`, and `position_length` unchanged. One- and two-character words,
+Latin words, and digits pass through untouched. Running it directly before
+normalization is not recommended; compose it after `NormalizationFilter`.
+
+Because there is only one prefix pass and one suffix scan, the stemmer is
+**not idempotent**: `وبالكتاب` becomes `بالكتاب` in one pass, and only a second
+pass yields `كتاب`. Run it once per token. Under the crate-default
+normalization (`ة` and `ى` preserved), `مصطفى` and `الموسيقى` keep their final
+`ى` because the `ي` suffix does not match it; with
+`.normalize_alef_maksura(true)` (the data-package reference configuration and
+Lucene's own normalization) they stem to `مصطف` and `موسيق`. `المكتبة` stems to
+`مكتب` under both configurations because `ة` itself is in the suffix table.
+
+Try the demo, which prints a 40-word table (raw word → normalized → stemmed,
+plus an independent port of Lucene's `ArabicStemmer` for comparison; 40/40
+matches with reference normalization) and shows the default versus reference
+normalization on `مصطفى`, `الموسيقى`, and `المكتبة`:
+
+```bash
+cargo run --example stemming_demo
+```
+
 Try it in the terminal with the test CLI:
 
 ```bash
@@ -157,30 +215,31 @@ cargo run -p tantivy-arabic-cli -- "الكتابُ في المكتبةِ"
 
 Compare the tokenizer's output with Tantivy's `SimpleTokenizer`, print the
 normalization table of 20 words, compare normalization with Lucene's
-`ArabicNormalizer`, or run the stop-word demo:
+`ArabicNormalizer`, run the stop-word demo, or print the light-stemming table:
 
 ```bash
 cargo run --example compare_simple_tokenizer
 cargo run --example normalize_demo
 cargo run --example compare_lucene_normalization
 cargo run --example stopwords_demo
+cargo run --example stemming_demo
 ```
 
 ## Planned scope (v0.1.0)
 
-- Light stemming modeled on Lucene's Arabic stemmer, plus optional Snowball
-  stemming behind the `snowball` feature.
+- Optional Snowball stemming behind the `snowball` feature, alongside the
+  light stemmer.
 - `ArabicAnalyzer` with a builder, presets, and one-line Tantivy registration.
 
 ## Repository layout
 
-- `src/` — Rust crate (`tokenizer.rs`, `normalize.rs`, and `stopwords.rs`
-  available at this stage).
+- `src/` — Rust crate (`tokenizer.rs`, `normalize.rs`, `stopwords.rs`, and
+  `stemmer/` available at this stage).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
 - `examples/` — runnable examples (tokenizer comparison, normalization demo,
-  Lucene normalization comparison, stop-word demo).
-- `tests/` — integration tests, including golden tokenizer and normalization
-  vectors and stop-word position/data checks.
+  Lucene normalization comparison, stop-word demo, light-stemming demo).
+- `tests/` — integration tests, including golden tokenizer, normalization,
+  stopping, and stemming vectors, plus golden analyzer chains.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
   licenses, and build/validation scripts. See [`data/README.md`](data/README.md).

@@ -34,6 +34,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   toggles, and disabling the filter completely. Lookup canonicalization adds
   `ى → ي` for list compatibility without unifying `ة`, and surviving tokens
   keep their offsets and positions. See `examples/stopwords_demo.rs`.
+- `StemmerFilter` and `light_stem`, a light Arabic stemmer that is a literal
+  translation of Apache Lucene's `ArabicStemmer` (Apache-2.0): one prefix pass
+  (`ال`, `وال`, `بال`, `كال`, `فال`, `لل`, `و`; first match only; bare
+  `ب`/`ك`/`ف` excluded) followed by one suffix scan (`ها`, `ان`, `ات`, `ون`,
+  `ين`, `يه`, `ية`, `ه`, `ة`, `ي`; multiple suffixes may be removed in the same
+  scan), with Lucene's character-length rules (at least two characters always
+  survive; `و` needs 4 characters). The tables are exported as
+  `LIGHT_PREFIXES` and `LIGHT_SUFFIXES`. Tokens that do not match pass through
+  unchanged, no token is dropped, and offsets and positions are preserved. The
+  stemmer is intentionally not idempotent (`وبالكتاب` → `بالكتاب` in one pass,
+  matching Lucene). All 49 rows of `data/golden/stemming.tsv` (21 Lucene + 28
+  project) and all 44 rows of `data/golden/analyzer.tsv` pass; see
+  `examples/stemming_demo.rs` (40-word table with a Lucene comparison column).
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.
