@@ -13,8 +13,11 @@ tokenizer, normalization, stop words, and stemming.
 > are covered by `tests/edge_cases.rs`. The configuration guide (presets, option
 > effects, scenario examples, and the 8-combination stage matrix) is covered by
 > the Configuration section below, the `ArabicAnalyzerConfig` doctest, and
-> `tests/configuration.rs`. Quality evaluation, benchmarks, and release
-> packaging remain. The crate has not been published to crates.io.
+> `tests/configuration.rs`. Quality evaluation is covered by
+> `tests/evaluation.rs` and the results report in `data/eval/report.md`
+> (`arabic_search` Recall@5 = 1.0000 vs 0.0000 for Tantivy's default analyzer).
+> Benchmarks and release packaging remain. The crate has not been published to
+> crates.io.
 
 ## Usage
 
@@ -257,6 +260,31 @@ light stemming (`كتاب` finds `والكتابُ`), vocalized input (`كِتَ
 (`زرافة` returns no documents), BM25 ordering, and exact document sets for all
 25 evaluation queries against `qrels.tsv` (23 positive, 1 stop-word-only, and
 1 negative).
+
+### Quality evaluation
+
+`tests/evaluation.rs` follows the protocol in `data/eval/README.md`: it builds
+two temporary Tantivy 0.27 indexes over all 40 corpus documents (each document's
+`title + " " + body` in one `content` field), runs the 25 queries from
+`data/eval/queries.tsv` through `QueryParser` and `TopDocs` (top 5 by BM25),
+and computes mean `Recall@5` over the 23 positive queries against
+`data/eval/qrels.tsv`:
+
+| Analyzer | `Recall@5` | Gate |
+|---|---:|---|
+| `arabic_search` (`ArabicAnalyzerConfig::default()`) | **1.0000** (23/23 queries perfect) | ≥ 0.90 ✅ |
+| Tantivy `default` (`SimpleTokenizer` on raw text) | **0.0000** (0/23) | < 0.50 ✅ |
+
+The test also guards `q24` (stop-word-only: zero tokens after analysis and zero
+hits) and `q25` (negative: zero hits), and checks the corpus/query/qrels shape.
+The full per-query results, why the default analyzer fails all 23 positive
+queries, and the comparison with the builder's upper-bound estimate are in
+[`data/eval/report.md`](data/eval/report.md). Run the evaluation and print the
+per-query table with:
+
+```bash
+cargo test --test evaluation -- --nocapture
+```
 
 ### Tokenizer
 
@@ -586,8 +614,7 @@ cargo run --example snowball_demo --features snowball
 
 ## Planned scope (v0.1.0)
 
-- Quality evaluation on the bundled corpus, benchmarks, and final
-  documentation/CI packaging for 0.1.0.
+- Benchmarks and final documentation/CI packaging for 0.1.0.
 
 ## Repository layout
 
@@ -603,12 +630,14 @@ cargo run --example snowball_demo --features snowball
   stopping, and stemming vectors, the assembled analyzer chain across all
   presets (`analyzer_chain.rs`), the configuration matrix, option effects, and
   golden rows through `ArabicAnalyzerConfig` (`configuration.rs`), real Tantivy
-  indexing and `QueryParser` search (`tantivy_integration.rs`), edge-case
-  hardening and `proptest` properties (`edge_cases.rs`), and Snowball tests
-  behind the `snowball` feature.
+  indexing and `QueryParser` search (`tantivy_integration.rs`), quality
+  evaluation on the bundled corpus with Recall@5 gates (`evaluation.rs`),
+  edge-case hardening and `proptest` properties (`edge_cases.rs`), and Snowball
+  tests behind the `snowball` feature.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
-  tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
-  licenses, and build/validation scripts. See [`data/README.md`](data/README.md).
+  tokenizer tables, golden test vectors, evaluation corpus and results report
+  (`data/eval/report.md`), SQLite mirror, licenses, and build/validation
+  scripts. See [`data/README.md`](data/README.md).
 
 ## Data package checks
 
