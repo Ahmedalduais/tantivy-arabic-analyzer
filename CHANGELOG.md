@@ -11,8 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ArabicAnalyzer`, `ArabicAnalyzerBuilder`, and `ArabicAnalyzerConfig`: an
   assembled analyzer that chains `ArabicTokenizer → NormalizationFilter →
-  StopWordFilter → StemmerFilter`. It implements Tantivy's `Tokenizer`,
-  implements `Clone + Send + Sync + 'static`, and registers in one line with
+  StopWordFilter → StemmerFilter`. `ArabicAnalyzerConfig` is the primary
+  interface (public fields, `Default`, and presets) passed directly to
+  `ArabicAnalyzer::new(config)`; `ArabicAnalyzerBuilder` remains an optional
+  chainable layer. The analyzer implements Tantivy's `Tokenizer`, implements
+  `Clone + Send + Sync + 'static`, and registers in one line with
   `index.tokenizers().register("arabic", analyzer)`. Presets:
   `arabic_search()` (the default; all seven normalization options including
   `ة → ه` and `ى → ي`, the 442-word default stop list, light stemmer),
@@ -72,6 +75,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `برمجة → رمج`); it never drops tokens and preserves offsets and positions.
   No GPLv3+ `snowball-data` fixtures are included; see
   `examples/snowball_demo.rs` (15-word Light vs Snowball comparison).
+- Real Tantivy 0.27 indexing and `QueryParser` search:
+  `tests/tantivy_integration.rs` builds a temporary on-disk index with text
+  fields whose tokenizer is `"arabic"`, registers
+  `ArabicAnalyzer::new(ArabicAnalyzerConfig::default())`, verifies that
+  indexing and query parsing use the same registered chain, and runs the S8
+  acceptance gates on a 10-document slice of `data/eval/corpus.tsv` plus a
+  reference document (`والكتابُ في المكتبةِ القديمة.`): `احمد` matches
+  `أحمد`, `مكتبه` matches `المكتبة`, `كتاب` matches `والكتابُ`, `كِتَاب`
+  matches `كتاب`, stop-word-only queries (`في`, `من`, `على`, `في من على`)
+  return zero documents, `زرافة` returns no false positives, BM25 `TopDocs`
+  ranks more relevant documents first with decreasing finite scores, and all
+  25 queries in `data/eval/queries.tsv` return exactly the document sets in
+  `data/eval/qrels.tsv` (23 positive, 1 stop-word-only, 1 negative).
+  `examples/search.rs` (`cargo run --example search`) indexes all 40 corpus
+  documents in a temporary directory, prints a query → expected → actual BM25
+  table (25/25 exact matches), and accepts a custom query argument
+  (`cargo run --example search -- "الكتاب في المكتبة"`). Single stop words
+  parse to Tantivy's empty query (zero hits), while several stop words are
+  rejected by the strict `QueryParser` as `AllButQueryForbidden` (the lenient
+  parser would match all documents), so the test and example helpers return
+  zero hits whenever the registered analyzer removes every token. Added
+  `tempfile = "3"` as a dev-dependency.
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.
