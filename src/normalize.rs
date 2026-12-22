@@ -11,6 +11,21 @@
 //! Ta marbuta (`ة`) and alef maksura (`ى`) are **not** unified by default:
 //! mapping `ة` to `ه` or `ى` to `ي` can blur semantically different words.
 //! Both mappings remain available as opt-in options.
+//!
+//! # Encoding policy
+//!
+//! Tokens are valid UTF-8. Only **NFC** recomposition is applied (once per
+//! token before the other steps); **NFKC** and NFKD are deliberately never
+//! used, because compatibility decomposition changes meaning and can change
+//! token boundaries: `U+FDF2` (﷽) would expand to `الله`, `U+00B2` (`²`)
+//! would become `2`, and `U+00BD` (`½`) would split into two tokens. Callers
+//! should pass NFC text and fold compatibility forms themselves if needed.
+//!
+//! Output is idempotent on ordinary text and all golden vectors. Because NFC
+//! runs once, two pathological classes are documented exceptions: a composed
+//! hamza letter followed by a conflicting combining hamza (`أ` + `U+0655`),
+//! and keeping diacritics while stripping tatweel between out-of-order
+//! harakat (`U+064F` + tatweel + `U+064B`).
 
 use std::mem;
 
@@ -65,6 +80,18 @@ const HEH: char = '\u{0647}';
 ///
 /// Hamza carriers `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`) are
 /// intentionally left unchanged, matching Lucene's `ArabicNormalizer`.
+///
+/// # Encoding policy
+///
+/// Only NFC is applied, once per token before the steps above. NFKC and NFKD
+/// are never applied: compatibility decomposition changes meaning and token
+/// boundaries (for example `U+FDF2` → `الله`, `U+00B2` → `2`, `U+00BD` →
+/// `1⁄2`). Because NFC is not re-run after filtering, two pathological inputs
+/// are not idempotent: a composed hamza letter followed by a conflicting
+/// combining hamza (`أ` + `U+0655` normalizes to `ا` + `U+0654`, and to `ا`
+/// on a second pass), and keeping diacritics while stripping tatweel when the
+/// tatweel separates out-of-order harakat (`U+064F` + tatweel + `U+064B`).
+/// Ordinary NFC text, including every golden vector, is idempotent.
 ///
 /// `NormalizationFilter::default()` therefore enables `strip_diacritics`,
 /// `strip_tatweel`, `normalize_alef`, `lowercase_latin`, and

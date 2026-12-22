@@ -97,6 +97,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parser would match all documents), so the test and example helpers return
   zero hits whenever the registered analyzer removes every token. Added
   `tempfile = "3"` as a dev-dependency.
+- Edge-case hardening and property tests (`tests/edge_cases.rs`, dev-dependency
+  `proptest = "1"`): a 39-case boundary table (empty input, whitespace,
+  diacritics only, tatweel only, emoji, symbols, ZWJ/ZWNJ, Arabic/Latin digits,
+  mixed Arabic/English, a 10k-character word, repeated punctuation,
+  leading/trailing diacritics, newlines/tabs), all 36 rows of
+  `data/golden/edge_cases.tsv` verified literally across tokenizer, normalize,
+  and analyzer stages, and `proptest` properties with 1024 generated cases each
+  (no panic on arbitrary Unicode, valid offsets/positions with exact raw-token
+  mapping for every preset, normalization idempotence). The Unicode encoding
+  policy is documented in the README and rustdoc: NFC UTF-8 input, NFC once
+  per token, no NFKC/NFKD (compatibility forms such as `U+FDF2`, `U+00B2`, and
+  `U+00BD` are left unchanged), with two documented NFC-once idempotence
+  boundaries (conflicting combining hamza marks; kept harakat reordered after
+  tatweel removal) and the intentional non-idempotence of stemming. A
+  documented manual review of the critical transformation paths (`tokenize`,
+  `normalize_into`/`fold_digit`, stop-word lookup, `light_stem_range`, and the
+  Snowball wrapper) found no `unwrap()`, `expect()`, `panic!`, or unchecked
+  slicing in non-test library code, and the crate keeps
+  `#![forbid(unsafe_code)]`.
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.

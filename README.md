@@ -9,8 +9,9 @@ tokenizer, normalization, stop words, and stemming.
 > by default, plus optional Snowball stemming behind the `snowball` feature)
 > are implemented. Real Tantivy 0.27 indexing and `QueryParser` search are
 > covered by `tests/tantivy_integration.rs` and `examples/search.rs`.
-> Edge-case hardening, quality evaluation, benchmarks, and release packaging
-> remain. The crate has not been published to crates.io.
+> Edge-case hardening, the Unicode encoding policy, and `proptest` properties
+> are covered by `tests/edge_cases.rs`. Quality evaluation, benchmarks, and
+> release packaging remain. The crate has not been published to crates.io.
 
 ## Usage
 
@@ -244,6 +245,49 @@ matches. The remaining differences are intentional project extensions:
 
 Both implementations keep `ؤ` (`U+0624`), `ئ` (`U+0626`), and `ء` (`U+0621`).
 
+### Unicode and encoding policy
+
+- **Input is UTF-8, NFC preferred.** All APIs take Rust `&str` (valid UTF-8).
+  Callers should store and pass text in Unicode Normalization Form C (NFC);
+  standard Arabic keyboard and editor output is normally NFC.
+- **NFC once per token; no NFKC.** When normalization is enabled,
+  `NormalizationFilter` applies NFC recomposition to each token before removing
+  or mapping characters (so decomposed forms such as `ا` + `U+0654` become `أ`
+  before `أ → ا` runs). The crate never applies NFKC or NFKD, on either the
+  indexing or the query path: compatibility decomposition changes the meaning
+  or spelling of Arabic and mixed-script forms and can even change token
+  boundaries. Examples that NFC leaves alone and NFKC would rewrite:
+
+  | Code point | NFC (ours) | NFKC would rewrite to |
+  |---|---|---|
+  | `U+FDF2` (﷽, ARABIC LIGATURE ALLAH ISOLATED FORM) | unchanged | `الله` |
+  | `U+FEFB` (ﻻ, ARABIC LIGATURE LAM WITH ALEF ISOLATED FORM) | unchanged | `لا` |
+  | `U+00B2` (`²`) / `U+2460` (`①`) | unchanged | `2` / `1` |
+  | `U+00BD` (`½`) | unchanged | `1⁄2` (one token splits into two) |
+  | `U+FE93` / `U+FEEB` (Arabic presentation forms) | unchanged | `ة` / `ه` |
+  | `U+FF21` (`Ａ`) | unchanged | `A` |
+
+  If your data contains compatibility forms that you want folded, normalize it
+  yourself before indexing and searching, and keep both paths identical. The
+  `minimal` preset skips even NFC and returns raw tokens.
+- **Arbitrary Unicode is safe.** Every stage accepts empty strings, whitespace,
+  combining marks, tatweel, symbols, emoji, ZWJ/ZWNJ, and control characters
+  without panicking. Raw tokenizer offsets are always on UTF-8 boundaries with
+  `&text[offset_from..offset_to] == token.text`, and filters keep a surviving
+  token's original offsets and position. `tests/edge_cases.rs` checks this with
+  a 39-case boundary table, all 36 rows of `data/golden/edge_cases.tsv`, and
+  `proptest` properties over random Unicode (1024 generated cases per
+  property).
+- **Idempotence scope.** Normalization is idempotent on all golden vectors and
+  in the property tests for every documented option combination (including the
+  default filter). Because NFC runs exactly once before filtering, two
+  pathological classes are documented exceptions: an already-composed hamza
+  letter followed by a conflicting combining hamza (`أ` + `U+0655` → `ا` +
+  `U+0654`, then `ا` on a second pass), and keeping diacritics while stripping
+  tatweel when a tatweel separates out-of-order harakat (`U+064F` + tatweel +
+  `U+064B` reorders on a second pass). Stemming is intentionally not idempotent
+  (one prefix removal per pass); see [Light stemming](#light-stemming).
+
 ### Stop-word filtering
 
 `StopWordFilter` runs after normalization and drops whole tokens that match a
@@ -443,9 +487,8 @@ cargo run --example snowball_demo --features snowball
 
 ## Planned scope (v0.1.0)
 
-- Edge-case hardening and property tests, configuration guide, quality
-  evaluation on the bundled corpus, benchmarks, and final documentation/CI
-  packaging for 0.1.0.
+- Configuration guide, quality evaluation on the bundled corpus, benchmarks,
+  and final documentation/CI packaging for 0.1.0.
 
 ## Repository layout
 
@@ -459,7 +502,8 @@ cargo run --example snowball_demo --features snowball
 - `tests/` — integration tests, including golden tokenizer, normalization,
   stopping, and stemming vectors, the assembled analyzer chain across all
   presets (`analyzer_chain.rs`), real Tantivy indexing and `QueryParser`
-  search (`tantivy_integration.rs`), and Snowball tests behind the `snowball`
+  search (`tantivy_integration.rs`), edge-case hardening and `proptest`
+  properties (`edge_cases.rs`), and Snowball tests behind the `snowball`
   feature.
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus, SQLite mirror,
