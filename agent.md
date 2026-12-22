@@ -282,7 +282,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 
 ## 8) لوحة التقدم
 
-**الحالة العامة للمشروع:** 🟨 قيد العمل (S5 مكتمل 🟩 بتاريخ 2026-12-23 مع CI أخضر: التشغيل 51175311677؛ S6 — Snowball الاختياري قيد العمل — بدأ 2026-12-23 بعد رد المالك: النتائج مقبولة لغويًا وSnowball خيار اختياري للمطور/المستخدم)
+**الحالة العامة للمشروع:** 🟨 قيد العمل (S6 مكتمل 🟩 بتاريخ 2026-12-23 مع CI أخضر: التشغيل [51179085741](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51179085741)؛ S7 — تجميع ArabicAnalyzer وتسجيله لم يبدأ بعد بانتظار رد المالك على أسئلة التغذية الراجعة لـ S6)
 
 | # | السبرنت | الهدف في سطر | الحالة | بدأ | انتهى | المخرَج |
 |---|---|---|---|---|---|---|
@@ -292,7 +292,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 | S3 | تطبيع: توحيد الحروف | أ/إ/آ، ة، ى | 🟩 | 2026-12-22 | 2026-12-22 | توحيد الحروف + NFC + مقارنة Lucene |
 | S4 | كلمات الوقف | حذف الكلمات الشائعة | 🟩 | 2026-12-22 | 2026-12-22 | StopWordFilter + 442 افتراضية (Lucene+مضافة+ISO؛ كانت 137 ثم أُضيفت ISO بقرار المالك 2026-12-23) + مثال عرض |
 | S5 | التجذيع الخفيف | تقصير الكلمات للسوابق/اللواحق | 🟩 | 2026-12-23 | 2026-12-23 | StemmerFilter + light_stem + جدول 40 كلمة (مقارنة Lucene 40/40) + 86 اختبارًا |
-| S6 | Snowball اختياري | feature اختياري | 🟨 | 2026-12-23 | — | StemmerKind::Snowball + snowball_stem + جدول مقارنة 15 كلمة (Light/Snowball) + 87 اختبارًا افتراضيًا / 100 مع feature |
+| S6 | Snowball اختياري | feature اختياري | 🟩 | 2026-12-23 | 2026-12-23 | StemmerKind::Snowball + snowball_stem + جدول مقارنة 15 كلمة (Light/Snowball) + 87 اختبارًا افتراضيًا / 100 مع feature + CI أخضر |
 | S7 | تجميع ArabicAnalyzer | Builder + تسجيل | ⬜ | — | — | مثال basic |
 | S8 | تكامل Tantivy + QueryParser | بحث فعلي يجد الصيغ المختلفة | ⬜ | — | — | مثال search |
 | S9 | الحالات الحدّية والصلابة | لا panics ولا offsets فاسدة | ⬜ | — | — | تقرير proptest |
@@ -534,7 +534,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 ---
 
 ### S6 — وضع Snowball الاختياري (feature)
-- **الحالة:** 🟨 | **المدة:** 1–2 يوم | **ابدأ:** 2026-12-23 | **انتهى:** —
+- **الحالة:** 🟩 | **المدة:** 1–2 يوم | **ابدأ:** 2026-12-23 | **انتهى:** 2026-12-23
 - **هدف السبرنت:** إتاحة تجذيع Snowball العربي لمن يريده دون إثقال البناء الافتراضي.
 - **المخرَج:** feature `snowball` + `src/stemmer/snowball.rs` + جدول مقارنة Light/Snowball.
 
@@ -557,6 +557,8 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 > **ملاحظة تنفيذ S6 (2026-12-23):** أُضيف `src/stemmer/snowball.rs` (خلف `#[cfg(feature = "snowball")]`) ويعرّض الدالة `snowball_stem(&str) -> Cow<'_, str>` الغلاف المباشر لـ `tantivy_stemmers::algorithms::arabic` (قد تستعير المدخل إذا لم يعدّل الخوارزم مخزنه الداخلي وتخصص سلسلة جديدة وإلا؛ الفلتر يتعامل مع الحالتين)، ووثائقها توضح أن Snowball عدواني أكثر من الخفيف ويجمع صيغًا أكثر (استرجاع أوسع) مقابل دقة أقل، وأن Snowball نفسه يوحّد بعض الهمزات والياء الأخيرة (`ى → ي`). في `src/stemmer/mod.rs` أُضيف `StemmerKind` (`Light` افتراضية، و`Snowball` خلف الميزة) مع `StemmerFilter::with_kind`/`kind` (كلها `const`)، وصار `StemmerTokenStream` يطبّق الفرعين مع الحفاظ على عدم إسقاط أي رمز وعدم تغيير `offset_from/offset_to/position/position_length`؛ وفرع Light لم يتغير سلوكه. في `src/lib.rs` أُعيد تصدير `StemmerKind` دائمًا و`snowball_stem` خلف الميزة فقط. في `Cargo.toml`: الميزة `snowball = ["dep:tantivy-stemmers"]` والاعتمادية الاختيارية `tantivy-stemmers 0.4` بـ `default-features = false` و`features = ["arabic"]`؛ `Cargo.lock` حُدِّث ليقفل شجرة الاعتماديات الاختيارية (تظهر فقط عند تفعيل الميزة: `aho-corasick` و`precis-*` و`serde` ونسخة ثانية `tantivy-tokenizer-api 0.3` التي تستخدمها الحزمة داخليًا؛ لا تعارض لأننا نستدعي الدالة الحرة فقط). لا تغيير على `data/` ولا نسخ لأي ملف من `snowball-data` (GPLv3+)؛ `validate_data.py` ما زال `DATA PACKAGE VALID`. التفاعل المهم الموثّق: مع افتراضي الكرت (`ة` محفوظة) `المكتبة → مكتب` عند Snowball، وبعد `normalize_ta_marbuta(true)` تصبح `المكتبه` وSnowball يعيد `مكتبه` (لأنه يحذف `ة` من الاسم المعرَّف ولا يحذف `ه`)، بينما يبقى الخفيف `مكتب` في الحالتين. أمثلة المقارنة تُظهر اتفاق 5/15 واختلاف 10/15: Snowball يجمع `مكتبتهم → مكتب` و`كتبوا → كتب` و`يستخدم → استخدم`، لكنه يفرط في القصّ في `برمجة → رمج` و`معلومات → معلوما` و`مشروبات → مشروبا` و`ساهدهات → ساهدها` ويُبقي بعض السوابق (`والكتاب`، `اللغة → اللغ`). أُضيف `examples/snowball_demo.rs` مع `required-features = ["snowball"]` (جدول 15 كلمة: الأصل ← بعد التطبيع الافتراضي ← Light ← Snowball) وحُدِّثت `README.md` (قسم الميزة والفرق بين الوضعين والاعتمادية والترخيص) و`CHANGELOG.md` ووثائق `src/lib.rs`.
 >
 > **اختبارات S6 والبوابات المحلية:** `tests/snowball.rs` (مُقيَّد بـ `#![cfg(feature = "snowball")]`) فيه 9 اختبارات تكامل: `snowball_kind_and_filter_defaults`، `original_snowball_examples` (9 أمثلة أصلية + `Cow`)، `pipeline_with_default_normalization`، `snowball_compares_with_light_stemmer` (19 مقارنة)، `reference_normalization_interacts_with_snowball`، `preserves_offsets_positions_and_never_drops_tokens`، `light_is_still_default_with_snowball_feature_enabled`، `snowball_tokenizer_reuses_state_across_streams`، `short_and_non_arabic_tokens_pass_through`؛ مع اختبار وحدة في `snowball.rs` واختبار `snowball_kind_is_selectable_and_reused` في `mod.rs`. النتيجة: **87 اختبارًا** في الوضع الافتراضي (19 وحدة + 20 تطبيع + 0 snowball + 12 تجذيع + 10 وقف + 11 مقطّع + 2 وحدة CLI + 3 تكامل CLI + 10 doctests) و**100 اختبار** مع `--features snowball` (21 وحدة + 20 تطبيع + 9 snowball + 12 تجذيع + 10 وقف + 11 مقطّع + 2 + 3 + 12 doctests). البوابات المحلية كلها نظيفة: `cargo fmt --all -- --check`، `cargo clippy --workspace --all-targets -- -D warnings` (افتراضي ومع `--features snowball`)، `cargo test --workspace` (افتراضي ومع الميزة)، `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps` (افتراضي ومع الميزة)، `cargo build` الافتراضي و`cargo tree` بلا `tantivy-stemmers`، و`cargo package --allow-dirty --list` يضم `src/stemmer/snowball.rs` و`tests/snowball.rs` و`examples/snowball_demo.rs` ولا يضم أي ملف `snowball-data`. تشغيل العرض: `cargo run --example snowball_demo --features snowball`.
+>
+> **حالة S6:** كل المهام وبوابة القبول 🟩. البوابات المحلية: **87 اختبارًا** في الوضع الافتراضي (19 وحدة + 20 تطبيع + 0 snowball + 12 تجذيع + 10 وقف + 11 مقطّع + 2 وحدة CLI + 3 تكامل CLI + 10 doctests) و**100 اختبار** مع `--features snowball` (21 وحدة + 20 تطبيع + 9 snowball + 12 تجذيع + 10 وقف + 11 مقطّع + 2 + 3 + 12 doctests)، و`cargo fmt --all -- --check` و`cargo clippy --workspace --all-targets -- -D warnings` (افتراضي ومع الميزة) و`cargo test --workspace` (افتراضي ومع الميزة) و`RUSTDOCFLAGS='-D warnings' cargo doc --no-deps` (افتراضي ومع الميزة) و`cargo build` الافتراضي و`cargo tree` بلا `tantivy-stemmers`، و`python -X utf8 data/tools/validate_data.py` ← `DATA PACKAGE VALID`، و`cargo package --allow-dirty --list` يضم الملفات الجديدة ولا يضم أي ملف `snowball-data`/`GPL`. الفرع `sprint/S6-snowball` عند الـ commit `5f0fcb3` موسوم `sprint-6`، ودُمج في `main` بالـ commit `65c06cb`. CI التشغيل [51179085741](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51179085741) أخضر بالكامل: `Test (stable)` ✓، `Test (1.88.0)` ✓، `Validate data package` ✓ (مصفوفة CI الحالية تختبر البناء الافتراضي؛ توسيع CI لـ `--features snowball`/`--all-features` مخطَّط في S14).
 
 **عرض السبرنت:** جدول مقارنة 15 كلمة: Light مقابل Snowball.
 **أسئلة التغذية الراجعة:** هل تستحق خاصية Snowball الاعتمادية الإضافية؟ هل تريدها افتراضية لاحقًا؟
@@ -829,6 +831,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 | S3 | 2026-12-22 | «نعم اترك الهمزه و ي ئ من دون توحيد وهو الاصح» (الهمزة المفردة `ء` والهمزات المحمولة `ؤ/ئ` دون توحيد)، ثم «لا غير مقبول لانه يفسد المعنى» بشأن توحيد `ة ← ه` و`ى ← ي`: عُدِّل الافتراضي ليبقي `ة` و`ى` مع إبقاء الخيارين opt-in. | مغلق — عُدِّل الافتراضي وفق الملاحظة |
 | S4 | 2026-12-22 / 2026-12-23 | سأل المالك عن الكلمات الإضافية في مصادرنا، ثم أمر «اضفها»: أُضيفت كلمات ISO المطبَّعة غير المكررة (305) إلى القائمة الافتراضية (137 ← 442) وأُعيد توليد `data/` وتحديث الكود والاختبارات والوثائق (CI أخضر: التشغيل 51170358078). ثم ردّ المالك على سؤالَي التغذية الراجعة: «حجم القائمة مناسب في الوقت الحالي ابداء بالسبرنت s5» — أي أن حجم القائمة (442) مناسب حاليًا ولا إضافات/إزالات الآن، وبدأ S5. | مغلق — أُغلقت أسئلة S4 وبُدئ S5 بتاريخ 2026-12-23 |
 | S5 | 2026-12-23 | «نعم انا مع خيار تكون خياراً اختيارياً للمطور المستخدم بالنسبة للسؤال الاول نعم النتاجئ مقبولة لغوياً» — النتائج اللغوية مقبولة، وSnowball يبقى خيارًا اختياريًا (feature) للمطور/المستخدم وليس الافتراضي. | مغلق — بُدئ S6 بتاريخ 2026-12-23 |
+| S6 | 2026-12-23 | — | بانتظار ملاحظات المالك (أسئلة: هل تستحق خاصية Snowball الاعتمادية الإضافية؟ هل تريدها افتراضية لاحقًا؟) |
 
 ---
 
@@ -975,4 +978,4 @@ git merge --no-ff sprint/S<N>-short-name
 6. أنشئ commit ووسم `sprint-<N>`، وسجّل الاسترجاع في القسم 10.
 7. لا تبدأ السبرنت التالي قبل رد المالك على أسئلة التغذية الراجعة (أو موافقته على المتابعة).
 
-**ابدأ من: S6 — وضع Snowball الاختياري (feature).** (قيد العمل: بدأ 2026-12-23 بعد رد المالك على أسئلة S5: النتائج مقبولة لغويًا وSnowball يبقى خيارًا اختياريًا للمطور/المستخدم؛ لا يُعلَّم 🟩 إلا بعد CI أخضر.)
+**ابدأ من: S7 — تجميع ArabicAnalyzer وتسجيله.** (S6 مكتمل 🟩 بتاريخ 2026-12-23 مع CI أخضر: التشغيل [51179085741](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51179085741)؛ وفق القاعدة 7 لا يبدأ S7 قبل رد المالك على أسئلة التغذية الراجعة لـ S6 أو موافقته على المتابعة.)
