@@ -486,7 +486,7 @@ SOURCES_TABLE = [
      "14 زوج تطبيع + 21 زوج تجذيع + 12 مثال محلل مستخرجة من TestArabic*.java"),
     ("sources/curated-stopwords-additions.txt",
      "project-original", "MIT OR Apache-2.0", RETRIEVED,
-     "49 كلمة وظيفية أصلية تُدمج مع قائمة Lucene"),
+     "49 كلمة وظيفية أصلية تُدمج مع قائمتي Lucene وISO المطبَّعتين في القائمة الافتراضية"),
     ("eval/corpus.tsv", "project-original", "MIT OR Apache-2.0", RETRIEVED,
      "40 مستندًا عربيًا أصليًا في 12 مجالًا"),
     ("eval/queries.tsv", "project-original", "MIT OR Apache-2.0", RETRIEVED,
@@ -578,14 +578,19 @@ def main():
     iso_norm_all = [normalize(w) for w in iso_raw]
     iso_norm = dedupe([w for w in iso_norm_all if w and w.isalnum()])
     curated_norm = dedupe([normalize(w) for w in curated])
-    default_list = dedupe(lucene_norm + curated_norm)
+    # القائمة الافتراضية = اتحاد Lucene المطبَّعة + الإضافات الأصلية + قائمة ISO المطبَّعة بلا تكرار
+    # (قرار المالك 2026-12-23: إضافة كلمات ISO غير المكررة إلى الافتراضية).
+    default_list = dedupe(lucene_norm + curated_norm + iso_norm)
 
     require(len(raw_lucene) == 119, f"lucene raw count {len(raw_lucene)} != 119")
     require(len(iso_raw) == 480, f"iso raw count {len(iso_raw)} != 480")
     require(len(curated) == 49, f"curated count {len(curated)} != 49")
     require(len(lucene_norm) == 88, f"lucene normalized count {len(lucene_norm)} != 88")
+    require(len(iso_norm) == 432, f"iso normalized count {len(iso_norm)} != 432")
     require(len(curated_norm) == 49, f"curated normalized unique {len(curated_norm)} != 49")
-    require(120 <= len(default_list) <= 150, f"default list size {len(default_list)} outside 120..150")
+    require(len(default_list) == 442, f"default list size {len(default_list)} != 442")
+    require(set(default_list) == set(lucene_norm) | set(curated_norm) | set(iso_norm),
+            "default list is not the union of lucene, curated, and iso normalized lists")
     require(len(set(default_list)) == len(default_list), "default list has duplicates")
     require(all(w and normalize(w) == w for w in default_list), "default list contains a non-normalized word")
 

@@ -1,4 +1,6 @@
 //! Show `StopWordFilter` removing Arabic stop words from a sample paragraph.
+//! The default 442-word list (Lucene + curated + ISO, deduplicated) is shown
+//! before and after filtering, followed by the ISO list on its own.
 //!
 //! Run with:
 //!
@@ -7,10 +9,12 @@
 //! ```
 
 use tantivy::tokenizer::{TextAnalyzer, Token};
-use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter, StopWordFilter};
+use tantivy_arabic_analyzer::{
+    AR_STOPWORDS, ArabicTokenizer, ISO_AR_STOPWORDS, NormalizationFilter, StopWordFilter,
+};
 use tantivy_tokenizer_api::TokenStream;
 
-const PARAGRAPH: &str = "الكتاب في المكتبة على الطاولة، ومن ثم قرأ الطالب هذا الكتاب الذي في المكتبة، لكنه لم يجد غيره، وهو يقرأ أكثر.";
+const PARAGRAPH: &str = "الكتاب في المكتبة على الطاولة، بينما قرأ الطالب هذا الكتاب الذي في المكتبة، لكنه لم يجد غيره، وهو يقرأ أكثر.";
 
 fn analyze(input: &str, stopwords: StopWordFilter) -> Vec<Token> {
     let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
@@ -55,7 +59,10 @@ fn main() {
     let after_default = analyze(PARAGRAPH, StopWordFilter::default());
     let default_removed = removed(&before, &after_default);
 
-    println!("StopWordFilter demo — default list (137 words)\n");
+    println!(
+        "StopWordFilter demo — default list ({} words)\n",
+        AR_STOPWORDS.len()
+    );
     println!("Input:\n  {PARAGRAPH}\n");
     println!("Before stop-word filtering ({} tokens):", before.len());
     println!("  {}\n", render(&before));
@@ -68,18 +75,17 @@ fn main() {
     println!("Removed stop words:");
     println!("  {}\n", default_removed.join(" | "));
 
-    // The optional ISO list is not enabled by default.
-    let after_iso = analyze(
-        PARAGRAPH,
-        StopWordFilter::default().with_iso_stopwords(true),
-    );
-    let iso_removed = removed(&before, &after_iso);
+    // All ISO words are included in the default list; running the ISO list on
+    // its own shows which words it contributes.
+    let after_iso_only = analyze(PARAGRAPH, StopWordFilter::empty().with_iso_stopwords(true));
+    let iso_removed = removed(&before, &after_iso_only);
     println!(
-        "With optional ISO list enabled ({} tokens, {} removed):",
-        after_iso.len(),
+        "ISO list alone ({} words; {} tokens, {} removed):",
+        ISO_AR_STOPWORDS.len(),
+        after_iso_only.len(),
         iso_removed.len()
     );
-    println!("  {}", render(&after_iso));
-    println!("Removed stop words (ISO):");
+    println!("  {}", render(&after_iso_only));
+    println!("Removed stop words (ISO only):");
     println!("  {}", iso_removed.join(" | "));
 }

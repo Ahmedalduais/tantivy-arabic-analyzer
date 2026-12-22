@@ -2,11 +2,13 @@
 //!
 //! [`StopWordFilter`] is a [`TokenFilter`] that drops tokens whose text is a
 //! stop word. It is meant to run after [`NormalizationFilter`]. The embedded
-//! default list has 137 normalized Arabic stop words from
-//! `data/stopwords/default-ar.txt` (88 normalized Lucene entries plus 49
-//! curated additions), exposed as [`AR_STOPWORDS`]. A larger 432-word ISO list
-//! is available through [`ISO_AR_STOPWORDS`] and
-//! [`StopWordFilter::with_iso_stopwords`], but is off by default.
+//! default list has 442 normalized Arabic stop words from
+//! `data/stopwords/default-ar.txt`: the deduplicated union of 88 normalized
+//! Lucene entries, 49 curated additions, and the 432-word ISO list, exposed as
+//! [`AR_STOPWORDS`]. The standalone ISO list is also exported as
+//! [`ISO_AR_STOPWORDS`] and can be enabled on its own with
+//! [`StopWordFilter::with_iso_stopwords`] when the default list is disabled or
+//! replaced; all of its words are already included in the default list.
 //!
 //! Matching uses hash sets (O(1) average). A token is first compared literally
 //! with the configured sets. On a miss, a reusable scratch buffer computes its
@@ -45,10 +47,11 @@ use tantivy_tokenizer_api::{Token, TokenFilter, TokenStream, Tokenizer};
 
 use crate::normalize::{NormalizationFilter, normalize_into};
 
-/// The 137 default Arabic stop words, normalized and unique, in the order of
-/// `data/stopwords/default-ar.txt` (88 normalized Lucene entries plus 49
-/// curated additions).
-pub const AR_STOPWORDS: [&str; 137] = [
+/// The 442 default Arabic stop words, normalized and unique, in the order of
+/// `data/stopwords/default-ar.txt`: the deduplicated union of 88 normalized
+/// Lucene entries, 49 curated additions, and 432 normalized ISO entries
+/// (305 of which were ISO-only additions).
+pub const AR_STOPWORDS: [&str; 442] = [
     "من",
     "ومن",
     "منها",
@@ -186,10 +189,318 @@ pub const AR_STOPWORDS: [&str; 137] = [
     "حسب",
     "مثل",
     "نفس",
+    "اض",
+    "امين",
+    "اه",
+    "اها",
+    "اب",
+    "اجل",
+    "اجمع",
+    "اخ",
+    "اخذ",
+    "اصبح",
+    "اضحي",
+    "اقبل",
+    "اقل",
+    "اكثر",
+    "امامك",
+    "امسي",
+    "انشا",
+    "اني",
+    "اوشك",
+    "اولئكم",
+    "اولاء",
+    "اولالك",
+    "اوه",
+    "ايا",
+    "اف",
+    "اذما",
+    "اليكم",
+    "اليكما",
+    "اليكن",
+    "اليك",
+    "انما",
+    "اياك",
+    "اياكم",
+    "اياكما",
+    "اياكن",
+    "ايانا",
+    "اياه",
+    "اياها",
+    "اياهم",
+    "اياهما",
+    "اياهن",
+    "اياي",
+    "ايه",
+    "ابتدا",
+    "اثر",
+    "احد",
+    "اخري",
+    "اخلولق",
+    "اربعه",
+    "ارتد",
+    "استحال",
+    "اطار",
+    "اعاده",
+    "اعلنت",
+    "اكد",
+    "الالاء",
+    "الالي",
+    "الاخيره",
+    "الاول",
+    "الاولي",
+    "الثاني",
+    "الثانيه",
+    "الذاتي",
+    "السابق",
+    "الف",
+    "اللتيا",
+    "الماضي",
+    "المقبل",
+    "الوقت",
+    "اليوم",
+    "امس",
+    "انبري",
+    "انقلب",
+    "اول",
+    "ايار",
+    "ايام",
+    "بات",
+    "باسم",
+    "بخ",
+    "برس",
+    "بسبب",
+    "بس",
+    "بشكل",
+    "بضع",
+    "بطان",
+    "بك",
+    "بكم",
+    "بكما",
+    "بكن",
+    "بلي",
+    "بما",
+    "بماذا",
+    "بمن",
+    "بن",
+    "بنا",
+    "بي",
+    "بيد",
+    "بله",
+    "بئس",
+    "تان",
+    "تانك",
+    "تبدل",
+    "تحول",
+    "تلكم",
+    "تلكما",
+    "تم",
+    "تينك",
+    "تين",
+    "ته",
+    "تي",
+    "ثلاثه",
+    "ثمه",
+    "جعل",
+    "جلل",
+    "جير",
+    "حار",
+    "حاشا",
+    "حاليا",
+    "حاي",
+    "حري",
+    "حم",
+    "حوالي",
+    "حين",
+    "حي",
+    "حبذا",
+    "حذار",
+    "خلا",
+    "دونك",
+    "ذا",
+    "ذات",
+    "ذاك",
+    "ذانك",
+    "ذان",
+    "ذلكم",
+    "ذلكما",
+    "ذلكن",
+    "ذو",
+    "ذوا",
+    "ذواتا",
+    "ذواتي",
+    "ذيت",
+    "ذينك",
+    "ذين",
+    "ذه",
+    "ذي",
+    "راح",
+    "رجع",
+    "رويدك",
+    "ريث",
+    "رب",
+    "زياره",
+    "سبحان",
+    "سرعان",
+    "سنه",
+    "سنوات",
+    "سوي",
+    "ساء",
+    "ساءما",
+    "شبه",
+    "شخصا",
+    "شرع",
+    "شتان",
+    "صار",
+    "صباح",
+    "صفر",
+    "صه",
+    "ضد",
+    "طاق",
+    "طالما",
+    "طفق",
+    "طق",
+    "ظل",
+    "عاد",
+    "عام",
+    "عاما",
+    "عامه",
+    "عدا",
+    "عده",
+    "عدد",
+    "عدم",
+    "عسي",
+    "عشر",
+    "عشره",
+    "علق",
+    "عليك",
+    "عل",
+    "عوض",
+    "عين",
+    "عدس",
+    "عما",
+    "غدا",
+    "فلان",
+    "فو",
+    "فيم",
+    "فيما",
+    "قال",
+    "قام",
+    "قط",
+    "قلما",
+    "قوه",
+    "كانما",
+    "كاين",
+    "كاي",
+    "كاد",
+    "كذا",
+    "كذلك",
+    "كرب",
+    "كلاهما",
+    "كلتا",
+    "كلم",
+    "كليكما",
+    "كليهما",
+    "كلما",
+    "كم",
+    "كي",
+    "كيت",
+    "كيفما",
+    "كخ",
+    "لئن",
+    "لات",
+    "لاسيما",
+    "لدن",
+    "لعمر",
+    "لقاء",
+    "لكم",
+    "لكما",
+    "لكنما",
+    "لكي",
+    "لكيلا",
+    "للامم",
+    "لما",
+    "لنا",
+    "لوكاله",
+    "لي",
+    "لست",
+    "لستم",
+    "لستما",
+    "لستن",
+    "لسن",
+    "ليسا",
+    "ليستا",
+    "ليست",
+    "ليسوا",
+    "لسنا",
+    "ماانفك",
+    "مابرح",
+    "مادام",
+    "مازال",
+    "مافتئ",
+    "مايو",
+    "مذ",
+    "مساء",
+    "معاذ",
+    "مقابل",
+    "مكانكم",
+    "مكانكما",
+    "مكانكن",
+    "مكانك",
+    "مليار",
+    "مليون",
+    "مما",
+    "ممن",
+    "مه",
+    "نفسه",
+    "نهايه",
+    "نخ",
+    "نعما",
+    "ها",
+    "هاؤم",
+    "هاك",
+    "هاهنا",
+    "هب",
+    "هكذا",
+    "هلم",
+    "هلا",
+    "هنا",
+    "هنالك",
+    "هيا",
+    "هيت",
+    "هاتان",
+    "هاتين",
+    "هاته",
+    "هاتي",
+    "هج",
+    "هذي",
+    "هيهات",
+    "و6",
+    "وا",
+    "واحد",
+    "واضاف",
+    "واضافت",
+    "واكد",
+    "واها",
+    "واوضح",
+    "وراءك",
+    "وقال",
+    "وقالت",
+    "وقد",
+    "وقف",
+    "ويكان",
+    "وي",
+    "وشكان",
+    "يمكن",
+    "يوم",
+    "ايان",
 ];
 
 /// The 432 Arabic stop words from `data/stopwords/iso-ar-normalized.txt`,
-/// normalized and unique. This list is optional and disabled by default.
+/// normalized and unique. All of them are already included in
+/// [`AR_STOPWORDS`]; this separate list backs
+/// [`StopWordFilter::with_iso_stopwords`] for ISO-only or custom
+/// configurations.
 pub const ISO_AR_STOPWORDS: [&str; 432] = [
     "اض",
     "امين",
@@ -641,12 +952,13 @@ static LOOKUP_FILTER: LazyLock<NormalizationFilter> =
 
 /// Token filter that removes stop words from a token stream.
 ///
-/// By default it is enabled and uses the embedded 137-word [`AR_STOPWORDS`]
+/// By default it is enabled and uses the embedded 442-word [`AR_STOPWORDS`]
 /// list. The default list can be turned off, custom words can be added on top
 /// of it, or the whole list can be replaced with [`with_stopwords`]. The
-/// optional 432-word [`ISO_AR_STOPWORDS`] list can be enabled with
-/// [`with_iso_stopwords`]. The filter can also be disabled completely with
-/// [`with_enabled`], in which case every token passes through.
+/// separate 432-word [`ISO_AR_STOPWORDS`] list (already included in the
+/// default list) can be used on its own with [`with_iso_stopwords`] after
+/// turning the default list off. The filter can also be disabled completely
+/// with [`with_enabled`], in which case every token passes through.
 ///
 /// Custom words are canonicalized with the lookup normalization, so callers
 /// may pass diacritized or alef-variant surface forms. Because lookup keeps
@@ -720,7 +1032,7 @@ impl StopWordFilter {
         self
     }
 
-    /// Enables or disables the embedded 137-word [`AR_STOPWORDS`] list while
+    /// Enables or disables the embedded 442-word [`AR_STOPWORDS`] list while
     /// keeping custom words and the ISO-list setting. The list is enabled by
     /// default.
     pub fn with_default_stopwords(mut self, enabled: bool) -> Self {
@@ -728,9 +1040,11 @@ impl StopWordFilter {
         self
     }
 
-    /// Enables or disables the optional 432-word [`ISO_AR_STOPWORDS`] list
-    /// while keeping the default list, custom words, and enabled state. The
-    /// ISO list is disabled by default.
+    /// Enables or disables the 432-word [`ISO_AR_STOPWORDS`] list while
+    /// keeping the default list, custom words, and enabled state. All ISO
+    /// words are already part of [`AR_STOPWORDS`], so this setting matters
+    /// when the default list is turned off or replaced. The ISO flag is
+    /// disabled by default.
     pub fn with_iso_stopwords(mut self, enabled: bool) -> Self {
         self.iso_stopwords = enabled;
         self
@@ -791,7 +1105,7 @@ impl StopWordFilter {
         self.default_stopwords
     }
 
-    /// Returns `true` when the optional ISO stop-word list is enabled.
+    /// Returns `true` when the separate ISO stop-word list is enabled.
     pub fn uses_iso_stopwords(&self) -> bool {
         self.iso_stopwords
     }
@@ -905,9 +1219,9 @@ mod tests {
     };
 
     #[test]
-    fn default_list_has_137_unique_entries() {
-        assert_eq!(AR_STOPWORDS.len(), 137);
-        assert_eq!(DEFAULT_SET.len(), 137);
+    fn default_list_has_442_unique_entries() {
+        assert_eq!(AR_STOPWORDS.len(), 442);
+        assert_eq!(DEFAULT_SET.len(), 442);
         assert!(AR_STOPWORDS.iter().all(|word| !word.is_empty()));
         assert!(
             AR_STOPWORDS
@@ -916,7 +1230,13 @@ mod tests {
         );
         assert!(AR_STOPWORDS.contains(&"في"));
         assert!(AR_STOPWORDS.contains(&"علي"));
+        assert!(AR_STOPWORDS.contains(&"اض"));
         assert!(!AR_STOPWORDS.contains(&"كتاب"));
+        assert!(
+            ISO_AR_STOPWORDS
+                .iter()
+                .all(|word| DEFAULT_SET.contains(word))
+        );
     }
 
     #[test]
@@ -1001,8 +1321,14 @@ mod tests {
         // على and إلى match through the ى→ي lookup canonicalization.
         assert!(default.is_stopword("على", &mut scratch));
         assert!(default.is_stopword("إِلَى", &mut scratch));
+        // ISO-only words are now part of the default list.
+        assert!(default.is_stopword("اض", &mut scratch));
         assert!(!default.is_stopword("مكتبة", &mut scratch));
         assert!(!default.is_stopword("مكتبه", &mut scratch));
+
+        let iso_only = StopWordFilter::empty().with_iso_stopwords(true);
+        assert!(iso_only.is_stopword("اض", &mut scratch));
+        assert!(!iso_only.is_stopword("بينما", &mut scratch));
 
         let iso = StopWordFilter::default().with_iso_stopwords(true);
         assert!(iso.is_stopword("اض", &mut scratch));

@@ -155,11 +155,15 @@ fn add_and_default_toggle_combine_custom_and_default_words() {
 }
 
 #[test]
-fn iso_list_is_optional() {
+fn default_list_includes_iso_words_and_iso_list_works_alone() {
     let input = "اض بينما كتاب";
+    // ISO-only اض is now part of the 442-word default list; بينما is a
+    // default-only word.
     let tokens = default_run(input);
-    assert_eq!(texts(&tokens), ["اض", "كتاب"]);
+    assert_eq!(texts(&tokens), ["كتاب"]);
 
+    // ISO is already included in the default list, so this flag changes
+    // nothing while the default list is enabled.
     let tokens = run(
         input,
         NormalizationFilter::default(),
@@ -167,7 +171,25 @@ fn iso_list_is_optional() {
     );
     assert_eq!(texts(&tokens), ["كتاب"]);
 
-    // ISO only: اض is removed, while default-only بينما is kept.
+    // With the default list off, the ISO flag removes ISO words (اض) while
+    // keeping default-only words (بينما).
+    let tokens = run(
+        input,
+        NormalizationFilter::default(),
+        StopWordFilter::default()
+            .with_default_stopwords(false)
+            .with_iso_stopwords(true),
+    );
+    assert_eq!(texts(&tokens), ["بينما", "كتاب"]);
+
+    // Turning the default list off without the ISO flag removes nothing.
+    let tokens = run(
+        input,
+        NormalizationFilter::default(),
+        StopWordFilter::default().with_default_stopwords(false),
+    );
+    assert_eq!(texts(&tokens), ["اض", "بينما", "كتاب"]);
+
     let tokens = run(
         input,
         NormalizationFilter::default(),
@@ -301,7 +323,7 @@ fn stopword_data_files_match_embedded_lists_and_reference() {
     let iso_words = data_lines("stopwords/iso-ar-normalized.txt");
     let lucene_words = data_lines("stopwords/lucene-ar-normalized.txt");
 
-    assert_eq!(default_words.len(), 137);
+    assert_eq!(default_words.len(), 442);
     assert_eq!(iso_words.len(), 432);
     assert_eq!(lucene_words.len(), 88);
     assert_eq!(
@@ -316,14 +338,12 @@ fn stopword_data_files_match_embedded_lists_and_reference() {
     let default_set: HashSet<&str> = default_words.iter().map(String::as_str).collect();
     let iso_set: HashSet<&str> = iso_words.iter().map(String::as_str).collect();
     let lucene_set: HashSet<&str> = lucene_words.iter().map(String::as_str).collect();
-    assert_eq!(default_set.len(), 137, "duplicates in default list");
+    assert_eq!(default_set.len(), 442, "duplicates in default list");
     assert_eq!(iso_set.len(), 432, "duplicates in ISO list");
     assert_eq!(lucene_set.len(), 88, "duplicates in Lucene list");
     assert!(lucene_set.is_subset(&default_set));
-
-    let curated_set: HashSet<&str> = default_set.difference(&lucene_set).copied().collect();
-    assert_eq!(curated_set.len(), 49);
-    assert!(lucene_set.is_disjoint(&curated_set));
+    assert!(iso_set.is_subset(&default_set));
+    assert!(iso_set.contains("اض"));
 
     for word in &default_words {
         assert!(!word.is_empty());
@@ -379,15 +399,35 @@ fn stopword_data_files_match_embedded_lists_and_reference() {
     assert_eq!(source_counts.get("iso"), Some(&480));
     assert_eq!(source_counts.get("curated"), Some(&49));
 
-    // merged-normalized.tsv: 442 rows covering the union with correct flags.
+    // Curated normalized words are the 49 unique normalized values of the
+    // curated source rows; they are disjoint from Lucene, and the default
+    // list is the deduplicated union of all three normalized sources.
+    let curated_set: HashSet<String> = variant_rows
+        .iter()
+        .filter(|row| row[2] == "curated")
+        .map(|row| unescape_tsv(&row[1]))
+        .collect();
+    assert_eq!(curated_set.len(), 49);
+    let curated_refs: HashSet<&str> = curated_set.iter().map(String::as_str).collect();
+    assert!(lucene_set.is_disjoint(&curated_refs));
+    assert!(curated_refs.is_subset(&default_set));
+    let union: HashSet<&str> = lucene_set
+        .iter()
+        .copied()
+        .chain(curated_refs.iter().copied())
+        .chain(iso_set.iter().copied())
+        .collect();
+    assert_eq!(union.len(), 442);
+    assert_eq!(default_set, union);
+
+    // merged-normalized.tsv: 442 rows covering the union; every row is in the
+    // default list because the default list is now the full union.
     let (merged_header, merged_rows) = read_tsv("stopwords/merged-normalized.tsv");
     assert_eq!(
         merged_header,
         ["word", "in_lucene", "in_iso", "in_curated", "in_default"]
     );
     assert_eq!(merged_rows.len(), 442);
-    let union: HashSet<&str> = default_set.union(&iso_set).copied().collect();
-    assert_eq!(union.len(), 442);
     let merged_words: HashSet<&str> = merged_rows.iter().map(|row| row[0].as_str()).collect();
     assert_eq!(merged_words.len(), 442, "duplicates in merged rows");
     assert_eq!(merged_words, union);
@@ -397,7 +437,7 @@ fn stopword_data_files_match_embedded_lists_and_reference() {
         assert_eq!(flag(row, 2), iso_set.contains(word), "in_iso {word}");
         assert_eq!(
             flag(row, 3),
-            curated_set.contains(word),
+            curated_refs.contains(word),
             "in_curated {word}"
         );
         assert_eq!(
@@ -405,5 +445,6 @@ fn stopword_data_files_match_embedded_lists_and_reference() {
             default_set.contains(word),
             "in_default {word}"
         );
+        assert!(flag(row, 4), "merged word missing from default: {word}");
     }
 }

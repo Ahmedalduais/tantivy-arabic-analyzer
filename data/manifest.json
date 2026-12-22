@@ -1,7 +1,7 @@
 {
   "name": "tantivy-arabic-analyzer-data",
   "version": "1.0.0",
-  "generated_at": "2026-12-22T18:42:50Z",
+  "generated_at": "2026-12-22T21:07:56Z",
   "builder": "data/tools/build_data.py",
   "retrieved": "2026-12-21",
   "sources": [
@@ -31,7 +31,7 @@
       "origin": "project-original",
       "license": "MIT OR Apache-2.0",
       "retrieved": "2026-12-21",
-      "notes": "49 كلمة وظيفية أصلية تُدمج مع قائمة Lucene"
+      "notes": "49 كلمة وظيفية أصلية تُدمج مع قائمتي Lucene وISO المطبَّعتين في القائمة الافتراضية"
     },
     {
       "file": "eval/corpus.tsv",
@@ -61,7 +61,7 @@
     "lexicon_normalization": 65,
     "lexicon_tokenizer": 11,
     "stopwords": 648,
-    "default_stopwords": 137,
+    "default_stopwords": 442,
     "normalization_cases": 43,
     "stemming_cases": 49,
     "tokenizer_cases": 30,
@@ -77,7 +77,7 @@
     "iso_raw": 480,
     "iso_normalized_alnum": 432,
     "curated_additions": 49,
-    "default": 137
+    "default": 442
   },
   "validation": {
     "lucene_normalization_pairs_passed": 14,
@@ -98,15 +98,15 @@
   },
   "sqlite": {
     "path": "data/arabic-data.sqlite",
-    "bytes": 184320,
-    "sha256": "fd6cd90d00b6e8ed6b24b06a124378e9302d005897312b4f80f02890a6502e91",
+    "bytes": 200704,
+    "sha256": "cba39677f76955c44b5d95dfdee2eba93c7159b8ac67c106f3c455f9701595bd",
     "tables": {
       "meta": 4,
       "sources": 7,
       "lexicon_normalization": 65,
       "lexicon_tokenizer": 11,
       "stopwords": 648,
-      "default_stopwords": 137,
+      "default_stopwords": 442,
       "normalization_cases": 43,
       "stemming_cases": 49,
       "tokenizer_cases": 30,
@@ -135,13 +135,13 @@
     },
     {
       "path": "data/README.md",
-      "bytes": 13643,
-      "sha256": "7746968ead41785a0e9638689ab2667ac157668697ff6ab959df46b22c84895e"
+      "bytes": 14319,
+      "sha256": "ad7de744279df8516c63ae89856b859a247200397089fd885b003a1b0f792fbb"
     },
     {
       "path": "data/arabic-data.sqlite",
-      "bytes": 184320,
-      "sha256": "fd6cd90d00b6e8ed6b24b06a124378e9302d005897312b4f80f02890a6502e91"
+      "bytes": 200704,
+      "sha256": "cba39677f76955c44b5d95dfdee2eba93c7159b8ac67c106f3c455f9701595bd"
     },
     {
       "path": "data/eval/README.md",
@@ -200,8 +200,8 @@
     },
     {
       "path": "data/sources/README.md",
-      "bytes": 3638,
-      "sha256": "62fd48812e617569c5c0c13781d2d4d5ebfc3074d14cec7e45130ecb9f2d21f0"
+      "bytes": 4043,
+      "sha256": "75d9b3744bf00848e9179d12f4e2bb0e02b523845c5e2b7ef65455cf65de4812"
     },
     {
       "path": "data/sources/curated-stopwords-additions.txt",
@@ -225,8 +225,8 @@
     },
     {
       "path": "data/stopwords/default-ar.txt",
-      "bytes": 1033,
-      "sha256": "de8e9aad341a8e8d0655b2b10d0f6977030d48b14f43562837b7c95afc78afe6"
+      "bytes": 3657,
+      "sha256": "3a108a6c271af4d9ddb1164e79227508f0f8c74da6a159d9040ca45d4c7c79c6"
     },
     {
       "path": "data/stopwords/iso-ar-normalized.txt",
@@ -251,22 +251,22 @@
     {
       "path": "data/stopwords/merged-normalized.tsv",
       "bytes": 7237,
-      "sha256": "172133dc962ea24abefa4ee0e8f01591d716c3acfb2430dd33802dfee166c793"
+      "sha256": "5d3bd9929e31649a33330229e773dfa4531570006442eee8450911e91a855605"
     },
     {
       "path": "data/stopwords/variants.tsv",
       "bytes": 15181,
-      "sha256": "613446e0e16efc7e66f9c67811dff2dc2117f9a4d85357c49539888baca6b7c4"
+      "sha256": "11698593f608a7306a7a99d36577baf6c890f9690d68a0a3450d7aa2aaf5ccfc"
     },
     {
       "path": "data/tools/build_data.py",
-      "bytes": 51078,
-      "sha256": "6a822e47284de97c0984bae7c1ad85c96a3baf64c58a8e09039e52baa8c63ffb"
+      "bytes": 51691,
+      "sha256": "4d78177c870924656fb933d0d4f2a4994440d83a9d78ee37a3e729aa6d75c1d6"
     },
     {
       "path": "data/tools/validate_data.py",
-      "bytes": 18387,
-      "sha256": "4c579f8cd25aff4bd5b2eec4ea7c28c61960eac5adc58264f52f2fd0b9f21305"
+      "bytes": 18586,
+      "sha256": "03673224dae752d6c64ed93b686cf1fd58916c2c1ac8b1419b09cbafd61f0bde"
     }
   ],
   "notes": [

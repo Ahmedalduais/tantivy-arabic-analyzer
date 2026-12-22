@@ -115,20 +115,22 @@ while let Some(token) = stream.next() {
 assert_eq!(tokens, ["الكتاب", "المكتبة", "الطاولة"]);
 ```
 
-By default the filter is enabled and uses the embedded 137-word list
-`AR_STOPWORDS` from `data/stopwords/default-ar.txt` (88 normalized Lucene
-entries plus 49 curated additions). Matching uses `HashSet` lookups (O(1)
-average): the token text is checked literally first, then a lookup-canonical
-form (crate-default normalization plus `ى → ي`, **never** `ة → ه`) is checked.
-That keeps `على` and `إلى` matching the normalized list while keeping `مكتبة`
-and `مكتبه` distinct. Surviving tokens keep their original offsets, positions,
-and position lengths.
+By default the filter is enabled and uses the embedded 442-word list
+`AR_STOPWORDS` from `data/stopwords/default-ar.txt`: the deduplicated union of
+88 normalized Lucene entries, 49 curated additions, and the 432-word
+normalized ISO list (305 words were ISO-only additions). Matching uses
+`HashSet` lookups (O(1) average): the token text is checked literally first,
+then a lookup-canonical form (crate-default normalization plus `ى → ي`,
+**never** `ة → ه`) is checked. That keeps `على` and `إلى` matching the
+normalized list while keeping `مكتبة` and `مكتبه` distinct. Surviving tokens
+keep their original offsets, positions, and position lengths.
 
 - `StopWordFilter::default()` / `StopWordFilter::new()`: enabled with
-  `AR_STOPWORDS`.
-- `.with_iso_stopwords(true)`: also enable the optional 432-word
+  `AR_STOPWORDS` (442 words, including all ISO words).
+- `.with_iso_stopwords(true)`: enable the separate 432-word
   `ISO_AR_STOPWORDS` list from `data/stopwords/iso-ar-normalized.txt` (off by
-  default).
+  default). All its words are already in the default list, so this matters
+  when the default list is turned off or replaced.
 - `.with_stopwords(["..."])`: replace the configured lists with custom words
   (disables the default and ISO lists).
 - `.add_stopwords(["..."])`: add custom words to the configured lists.
@@ -137,7 +139,7 @@ and position lengths.
 - `.with_enabled(false)`: bypass the filter completely; every token passes.
 
 Try the demo, which prints the paragraph before and after filtering, the number
-of removed stop words, and the optional ISO-list difference:
+of removed stop words, and the ISO list on its own:
 
 ```bash
 cargo run --example stopwords_demo
