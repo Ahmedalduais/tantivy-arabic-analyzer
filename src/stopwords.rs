@@ -13,8 +13,10 @@
 //! used by the `lucene_compatible` analyzer preset.
 //!
 //! Matching uses hash sets (O(1) average). A token is first compared literally
-//! with the configured sets. On a miss, a reusable scratch buffer computes its
-//! lookup canonical form and retries. Lookup canonicalization applies the
+//! with the configured sets. On a miss, a quick scan checks whether the lookup
+//! normalization could change the token at all; already-normalized tokens skip
+//! the second lookup entirely. Otherwise, a reusable scratch buffer computes
+//! its lookup canonical form and retries. Lookup canonicalization applies the
 //! crate's default normalization plus `ى → ي`, because the checked-in lists
 //! were normalized with that mapping. Ta marbuta `ة` is deliberately left
 //! unchanged, matching the crate default. The token text is never rewritten;
@@ -46,6 +48,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, LazyLock};
 
 use tantivy_tokenizer_api::{Token, TokenFilter, TokenStream, Tokenizer};
+use unicode_normalization::{IsNormalized, is_nfc_quick};
 
 use crate::normalize::{NormalizationFilter, normalize_into};
 
@@ -1228,6 +1231,9 @@ impl StopWordFilter {
         if !self.has_lists() {
             return false;
         }
+        if !lookup_may_change(word) {
+            return false;
+        }
         normalize_into(word, &LOOKUP_FILTER, scratch);
         scratch != word && self.matches_lists(scratch)
     }
@@ -1239,6 +1245,34 @@ impl StopWordFilter {
             || (self.iso_stopwords && ISO_SET.contains(word))
             || self.custom.contains(word)
     }
+}
+
+/// Returns `true` when `LOOKUP_FILTER` could alter `word`.
+///
+/// The lookup filter applies NFC once, removes diacritics and tatweel, maps
+/// alef forms and `ى` to `ي`, lowercases ASCII letters, and folds Arabic-Indic
+/// digits. A token containing none of the characters in those classes, and
+/// already in NFC, is unchanged by `normalize_into`, so re-normalizing it and
+/// looking it up a second time cannot find a new match. This check keeps the
+/// common path for tokens that already passed `NormalizationFilter` cheap.
+fn lookup_may_change(word: &str) -> bool {
+    let has_mappable = word.chars().any(|c| {
+        c.is_ascii_uppercase()
+            || matches!(
+                c,
+                '\u{0640}'
+                    | '\u{064B}'..='\u{0652}'
+                    | '\u{0670}'
+                    | '\u{0622}'
+                    | '\u{0623}'
+                    | '\u{0625}'
+                    | '\u{0671}'
+                    | '\u{0649}'
+                    | '\u{0660}'..='\u{0669}'
+                    | '\u{06F0}'..='\u{06F9}'
+            )
+    });
+    has_mappable || !matches!(is_nfc_quick(word.chars()), IsNormalized::Yes)
 }
 
 /// Canonicalizes a stop word with the lookup normalization.
@@ -1312,7 +1346,7 @@ impl<T: TokenStream> TokenStream for StopWordTokenStream<'_, T> {
 mod tests {
     use super::{
         AR_STOPWORDS, DEFAULT_SET, ISO_AR_STOPWORDS, ISO_SET, LUCENE_AR_STOPWORDS, StopWordFilter,
-        canonical_word,
+        canonical_word, lookup_may_change,
     };
 
     #[test]
@@ -1423,6 +1457,38 @@ mod tests {
     }
 
     #[test]
+    fn lookup_may_change_detects_every_lookup_class() {
+        // Already-normalized Arabic tokens skip the second lookup.
+        assert!(!lookup_may_change("مكتب"));
+        assert!(!lookup_may_change("كتاب"));
+        assert!(!lookup_may_change("hello"));
+        // ة is deliberately preserved by the lookup filter.
+        assert!(!lookup_may_change("مكتبة"));
+        assert!(!lookup_may_change(""));
+
+        // Every class the lookup normalization can rewrite is detected.
+        for word in [
+            "أحمد",         // alef with hamza
+            "آدم",          // alef with madda
+            "إلى",          // alef with hamza below + alef maksura
+            "ٱلله",         // alef wasla
+            "على",          // alef maksura
+            "كِتَاب",         // harakat
+            "هَٰذَا",          // superscript alef
+            "كـــتاب",      // tatweel
+            "Hello",        // ASCII uppercase
+            "١٢٣",          // Arabic-Indic digits
+            "۱۲۳",          // Extended Arabic-Indic digits
+            "ا\u{0654}حمد", // decomposed alef + hamza needs NFC
+        ] {
+            assert!(
+                lookup_may_change(word),
+                "lookup normalization may change {word:?}"
+            );
+        }
+    }
+
+    #[test]
     fn lookup_matching_and_toggles() {
         let mut scratch = String::new();
         let default = StopWordFilter::default();
@@ -1430,6 +1496,13 @@ mod tests {
         // على and إلى match through the ى→ي lookup canonicalization.
         assert!(default.is_stopword("على", &mut scratch));
         assert!(default.is_stopword("إِلَى", &mut scratch));
+        // A bare maksura spelling also canonicalizes and matches.
+        assert!(default.is_stopword("فى", &mut scratch));
+        // An already-normalized non-stopword takes the fast path and leaves
+        // the scratch buffer untouched.
+        scratch.clear();
+        assert!(!default.is_stopword("مكتب", &mut scratch));
+        assert!(scratch.is_empty());
         // ISO-only words are now part of the default list.
         assert!(default.is_stopword("اض", &mut scratch));
         assert!(!default.is_stopword("مكتبة", &mut scratch));
