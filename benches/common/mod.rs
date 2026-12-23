@@ -1,13 +1,26 @@
-//! Shared TSV loaders for the Criterion benchmarks.
+//! Shared inputs and helpers for the Criterion benchmarks and the memory
+//! probe.
 //!
 //! The benchmark inputs are the binding data-package files under `data/eval/`:
-//! all 40 corpus documents and all 25 evaluation queries.
+//! all 40 corpus documents and all 25 evaluation queries. Workload builders
+//! live here so `analyze_bench`, `index_bench`, and `memory_bench` all measure
+//! exactly the same inputs.
 
 #![allow(dead_code)]
+
+pub mod index;
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
+
+use tantivy_arabic_analyzer::ArabicAnalyzer;
+use tantivy_tokenizer_api::TokenStream;
+
+/// Primary analysis workload size (input words).
+pub const TARGET_WORDS: usize = 10_000;
+/// The only fully vocalized document in `data/eval/corpus.tsv`.
+pub const VOCALIZED_DOC_ID: &str = "d03";
 
 #[derive(Clone, Debug)]
 pub struct Doc {
@@ -105,4 +118,75 @@ pub fn load_queries() -> Vec<QueryCase> {
             expected: expected_ids(&row[expected]),
         })
         .collect()
+}
+
+fn is_haraka(c: char) -> bool {
+    matches!(c, '\u{064B}'..='\u{065F}' | '\u{0670}')
+}
+
+fn strip_harakat(text: &str) -> String {
+    text.chars().filter(|c| !is_haraka(*c)).collect()
+}
+
+/// The 40 corpus documents with harakat stripped, one document per entry.
+pub fn unvocalized_sources() -> Vec<String> {
+    load_corpus()
+        .iter()
+        .map(|doc| strip_harakat(&doc.full_text()))
+        .collect()
+}
+
+/// The fully vocalized corpus document (`d03`), one source per entry.
+pub fn vocalized_sources() -> Vec<String> {
+    load_corpus()
+        .iter()
+        .filter(|doc| doc.doc_id == VOCALIZED_DOC_ID)
+        .map(Doc::full_text)
+        .collect()
+}
+
+/// Builds a workload of at least `target_words` words by cycling `sources`,
+/// splitting the last document at a word boundary so the total is closer to
+/// `target_words`. Each entry of `sources` is treated as one document, so the
+/// benchmark exercises per-document stream setup as well as token analysis.
+pub fn build_workload(sources: &[String], target_words: usize) -> Vec<String> {
+    let mut docs = Vec::new();
+    let mut words = 0usize;
+    let mut index = 0usize;
+    while words < target_words {
+        let source = &sources[index % sources.len()];
+        let source_words: Vec<&str> = source.split_whitespace().collect();
+        let remaining = target_words - words;
+        if source_words.len() <= remaining {
+            docs.push(source.clone());
+            words += source_words.len();
+        } else {
+            docs.push(source_words[..remaining].join(" "));
+            words += remaining;
+        }
+        index += 1;
+    }
+    assert_eq!(
+        words, target_words,
+        "workload must have the target word count"
+    );
+    docs
+}
+
+/// Counts whitespace-separated input words in `docs`.
+pub fn count_words(docs: &[String]) -> usize {
+    docs.iter().map(|doc| doc.split_whitespace().count()).sum()
+}
+
+/// Analyzes every document in `docs` through `analyzer` and counts the
+/// surviving tokens.
+pub fn analyze_all(analyzer: &mut ArabicAnalyzer, docs: &[String]) -> usize {
+    let mut tokens = 0usize;
+    for doc in docs {
+        let mut stream = analyzer.token_stream(doc);
+        while stream.next().is_some() {
+            tokens += 1;
+        }
+    }
+    tokens
 }

@@ -16,59 +16,78 @@ tokenizer, normalization, stop words, and stemming.
 > `tests/configuration.rs`. Quality evaluation is covered by
 > `tests/evaluation.rs` and the results report in `data/eval/report.md`
 > (`arabic_search` Recall@5 = 1.0000 vs 0.0000 for Tantivy's default analyzer).
-> Benchmarks, the optimization pass, and the performance chart are in
-> [`benches/`](benches/README.md) (the default analyzer sustains 908k
-> words/sec on unvocalized and 660k words/sec on vocalized 10,000-word
-> batches; target ≥ 200k). Release packaging remains. The crate has not been
-> published to crates.io.
+> Benchmarks, the optimization pass, a memory-footprint probe, and the
+> performance chart are in [`benches/`](benches/README.md) (the default analyzer
+> sustains 1.19M words/sec on unvocalized and 782k words/sec on vocalized
+> 10,000-word batches; target ≥ 200k; analysis allocation requests −83%).
+> Release packaging remains. The crate has not been published to crates.io.
 
 ## Performance
 
-![Arabic analysis throughput before and after optimization: white-background chart with smooth curves for the baseline and optimized analyzer](benches/charts/throughput.svg)
+![Arabic analysis throughput before and after optimization: white-background chart with smooth curves, min–max range bars, and stat cards](benches/charts/throughput.svg)
 
 The Criterion benchmarks in `benches/` measure the default `arabic_search`
-preset on workloads derived from the 40-document evaluation corpus:
-10,000-word batches for analysis (unvocalized prose and fully vocalized text,
-reported in input words per second) plus a 40-document Tantivy 0.27 index for
-disk/RAM indexing and a 100-query BM25 search batch. Because the test laptop
-was shared with ordinary desktop work, before/after figures are the median of
-alternating Criterion runs of the unoptimized and optimized binaries on the
-same machine (3 rounds for analysis, 5 for indexing and queries); raw per-round
-values are in [`benches/data/s12_measurements.json`](benches/data/s12_measurements.json).
+preset on workloads derived from the 40-document evaluation corpus: 10,000-word
+batches for analysis (unvocalized prose and fully vocalized text, reported in
+input words per second), 40-document on-disk and 40/400/4,000-document
+in-memory Tantivy 0.27 indexes, a primary 1,000-query batch on the
+4,000-document index, a diagnostic 100-query batch on the 40-document index,
+and a deterministic heap-allocation probe (`benches/memory_bench.rs`). Because
+the test laptop is shared with ordinary desktop work, before/after figures are
+the median of alternating Criterion runs of the unoptimized (`f8e6491`) and
+optimized binaries built from identical bench sources: **5 rounds** for
+analysis/scaling and **7 rounds** for indexing/query; raw per-round values are
+in [`benches/data/s12_measurements.json`](benches/data/s12_measurements.json).
+The bars in the chart span the minimum–maximum throughput across those rounds.
 
 | Benchmark | Before | After | Change |
 |---|---:|---:|---:|
-| Analyze 10,000 unvocalized words | 13.13 ms (761k words/s) | 11.02 ms (**908k words/s**) | +19% throughput |
-| Analyze 10,000 vocalized words | 19.87 ms (503k words/s) | 15.15 ms (**660k words/s**) | +31% throughput |
-| Build a 4,000-document in-memory index | 60.94 ms | 49.15 ms | −19% time |
-| Build a 40-document on-disk index | 135.49 ms | 141.09 ms | noise-dominated (commit/fsync) |
-| 100 queries on the 40-document index | 2.92 ms (29 µs/query) | 4.13 ms (41 µs/query) | inconclusive (noise exceeds signal) |
+| Analyze 10,000 unvocalized words | 11.08 ms (903k words/s; range 769k–939k) | 8.40 ms (**1.19M words/s**; range 1.12M–1.22M) | +31.8% throughput (faster in 5/5 rounds) |
+| Analyze 10,000 vocalized words | 17.76 ms (563k words/s; range 486k–641k) | 12.79 ms (**782k words/s**; range 737k–808k) | +38.8% throughput (5/5 rounds) |
+| Build a 4,000-document in-memory index | 53.59 ms (74.6k docs/s; range 51.27–58.44 ms) | 44.98 ms (**88.9k docs/s**; range 43.63–48.28 ms) | −16.1% time (faster in 7/7 rounds) |
+| Build a 40-document on-disk index | 137.94 ms | 136.77 ms | −0.9% (noise; ranges overlap) |
+| 1,000 queries on 4,000-doc index (primary) | 36.55 ms (36.5 µs/query; range 31.66–45.52 ms) | 34.94 ms (34.9 µs/query; range 24.67–46.03 ms) | inconclusive (+4.6%; ranges overlap) |
+| 100 queries on 40-doc index (diagnostic) | 2.32 ms (23.2 µs/query; range 1.90–3.53 ms) | 1.93 ms (19.3 µs/query; range 1.62–3.06 ms) | inconclusive (ranges overlap) |
 
 The analysis target of **≥ 200,000 words/sec** is met by a wide margin: about
-4.5× the target on unvocalized prose and 3.3× on fully vocalized text at 10,000
-words, with throughput staying between 921k and 953k words/sec from 1,000 to
-20,000 unvocalized words. A single first baseline run is also recorded in the
-measurements file: 864k → 1.15M words/sec (+33%) unvocalized, 549k → 686k
-(+25%) vocalized, and 3.61 → 2.43 ms for the 100-query batch.
+5.9× the target on unvocalized prose and 3.9× on fully vocalized text at 10,000
+words. Measured median throughput stays between 1.16M and 1.21M words/sec from
+1,000 to 20,000 unvocalized words (733k–930k before), and every one of the five
+alternating rounds is faster after optimization at every analysis size; the
+after/before throughput ranges do not overlap.
 
-The optimization is behavior-preserving and adds no dependency: it adds fast
-paths in `NormalizationFilter` (`src/normalize.rs`) and `StopWordFilter`
-(`src/stopwords.rs`) that skip no-op normalization and the second
-lookup-canonicalization pass for already-normalized tokens, and builds the
-analyzer pipeline as one concrete chain boxed once in `src/analyzer.rs`.
-Golden vectors, configuration and edge-case suites, and quality evaluation
+**Memory footprint** (`cargo bench --bench memory_bench`, deterministic
+counting allocator after a warm-up batch): for a 10,000-word unvocalized
+analysis batch, allocation requests fall from **3,156 to 528** (−83.3%),
+requested bytes from **98.9 KB to 54.9 KB** (−44.5%), and peak live bytes from
+**184 B to 104 B**; for vocalized text they fall from **3,336 to 556**
+allocations, **104.5 KB to 57.8 KB**, and **176 B to 104 B**. After
+optimization there is exactly one heap allocation per document (one boxed
+token stream) versus about six before. For the 4,000-document in-memory index,
+allocation requests drop from **86,183 to 47,385** (−45.0%) and requested bytes
+from **67.17 MB to 66.57 MB** (−0.9%), while peak live bytes (~50.2 MB,
+dominated by Tantivy's 50 MiB writer budget), retained index memory (~345 KB),
+and process peak RSS (~30.3–30.5 MB, auxiliary) are unchanged within noise.
+
+The optimization is behavior-preserving and adds no dependency: fast paths in
+`NormalizationFilter` (`src/normalize.rs`) and `StopWordFilter`
+(`src/stopwords.rs`) skip no-op normalization and the second lookup
+canonicalization pass, and `ArabicAnalyzer::build_pipeline` (`src/analyzer.rs`)
+composes the concrete filter chain and boxes it once. Golden vectors,
+configuration and edge-case suites, and quality evaluation
 (`Recall@5 = 1.0000`) remain green.
 
 ```bash
-cargo bench                          # both benchmark targets
-cargo bench --bench analyze_bench    # analysis throughput only
-cargo bench --bench index_bench      # indexing + query batch only
+cargo bench                             # analyze + index + memory benches
+cargo bench --bench analyze_bench       # analysis throughput
+cargo bench --bench index_bench         # indexing + query batches
+cargo bench --bench memory_bench        # allocation counts + indexing peak RSS
 python -X utf8 benches/render_chart.py  # regenerate the SVG from the JSON data
 ```
 
-Full methodology, machine details, scaling results, noise caveats, and the
-optimization notes are in [`benches/README.md`](benches/README.md). The chart
-is generated from the recorded JSON by
+Full methodology, machine details, scaling results, memory tables, noise
+caveats, and optimization notes are in [`benches/README.md`](benches/README.md).
+The chart is generated from the recorded JSON by
 [`benches/render_chart.py`](benches/render_chart.py) (Python standard library
 only).
 
@@ -688,10 +707,12 @@ cargo run --example snowball_demo --features snowball
   edge-case hardening and `proptest` properties (`edge_cases.rs`), and Snowball
   tests behind the `snowball` feature.
 - `benches/` — Criterion benchmarks (`analyze_bench.rs` for analysis
-  throughput, `index_bench.rs` for indexing and query batches), recorded
-  measurements (`data/s12_measurements.json`), the white-background chart
-  generator and SVG (`render_chart.py`, `charts/throughput.svg`), and the
-  performance report ([`benches/README.md`](benches/README.md)).
+  throughput, `index_bench.rs` for indexing and query batches, `memory_bench.rs`
+  for counting-allocator memory footprint and peak RSS), shared corpus/index
+  helpers (`common/`), recorded measurements (`data/s12_measurements.json`),
+  the white-background chart generator and SVG (`render_chart.py`,
+  `charts/throughput.svg`), and the performance report
+  ([`benches/README.md`](benches/README.md)).
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus and results report
   (`data/eval/report.md`), SQLite mirror, licenses, and build/validation

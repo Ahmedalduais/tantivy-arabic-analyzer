@@ -11,7 +11,9 @@ so regenerating the chart never needs network access or extra packages:
 The two throughput curves (before and after optimization) are smooth monotone
 cubic curves (Fritsch-Carlson / PCHIP tangents converted to cubic Bezier
 segments), so they pass through every measured point without overshooting
-between points.
+between points. Vertical bars at each point show the min-max range of the
+per-round throughput across the alternating measurement rounds, and the curves
+pass through the median of those rounds.
 """
 
 from __future__ import annotations
@@ -56,6 +58,12 @@ FONT = (
 def rate(words: float, seconds: float) -> float:
     """Throughput in words per second."""
     return words / seconds
+
+
+def rate_range(words: int, rounds_ms: list[float]) -> tuple[float, float]:
+    """Min and max throughput in words per second across measurement rounds."""
+    rates = [rate(words, ms / 1000.0) for ms in rounds_ms]
+    return min(rates), max(rates)
 
 
 def fmt_rate(words: float, seconds: float) -> str:
@@ -152,10 +160,16 @@ def build_svg(data: dict) -> str:
     point_pad = 34.0
 
     all_rates = []
+    before_ranges: dict[int, tuple[float, float]] = {}
+    after_ranges: dict[int, tuple[float, float]] = {}
     for words in sizes:
         point = by_words[words]
         all_rates.append(rate(words, point["before_seconds"]))
         all_rates.append(rate(words, point["after_seconds"]))
+        before_ranges[words] = rate_range(words, point["before_rounds_ms"])
+        after_ranges[words] = rate_range(words, point["after_rounds_ms"])
+        all_rates.extend(before_ranges[words])
+        all_rates.extend(after_ranges[words])
     max_rate = max(all_rates)
     step = 250_000.0
     y_max = max(1_000_000.0, math.ceil(max_rate / step) * step)
@@ -202,7 +216,8 @@ def build_svg(data: dict) -> str:
         "<desc id=\"chart-desc\">White-background line chart of "
         "tantivy-arabic-analyzer throughput in words per second across input "
         "sizes from 1,000 to 20,000 words, comparing the baseline and the "
-        "optimized analyzer.</desc>"
+        "optimized analyzer. Vertical bars at each point show the minimum to "
+        "maximum throughput across the alternating measurement rounds.</desc>"
     )
     add("<defs>")
     add(
@@ -228,7 +243,8 @@ def build_svg(data: dict) -> str:
     add(
         f'<text x="56" y="78" font-family="{FONT}" font-size="13" '
         f'fill="{MUTED}">arabic_search &#183; unvocalized evaluation corpus '
-        "&#183; Criterion mean &#183; median of 3 alternating rounds</text>"
+        "&#183; Criterion mean &#183; median of alternating rounds &#183; "
+        "bars = min&#8211;max across rounds</text>"
     )
 
     # Legend.
@@ -296,6 +312,35 @@ def build_svg(data: dict) -> str:
         f'font-size="11.5" font-weight="600" fill="{TARGET_DARK}" '
         'text-anchor="end">target &#8805; 200k words/s</text>'
     )
+
+    # Min-max range across alternating measurement rounds. The bars sit behind
+    # the curves and are nudged sideways so the before/after ranges at the same
+    # input size stay readable.
+    def add_range_bar(x: float, bounds: tuple[float, float], color: str, opacity: float) -> None:
+        low_rate, high_rate = bounds
+        y_top = y_pos(high_rate)
+        y_bottom = y_pos(low_rate)
+        cap = 4.5
+        add(
+            f'<line x1="{x:.2f}" y1="{y_top:.2f}" x2="{x:.2f}" '
+            f'y2="{y_bottom:.2f}" stroke="{color}" stroke-width="1.3" '
+            f'opacity="{opacity}" stroke-linecap="round"/>'
+        )
+        add(
+            f'<line x1="{x - cap:.2f}" y1="{y_top:.2f}" '
+            f'x2="{x + cap:.2f}" y2="{y_top:.2f}" stroke="{color}" '
+            f'stroke-width="1.3" opacity="{opacity}" stroke-linecap="round"/>'
+        )
+        add(
+            f'<line x1="{x - cap:.2f}" y1="{y_bottom:.2f}" '
+            f'x2="{x + cap:.2f}" y2="{y_bottom:.2f}" stroke="{color}" '
+            f'stroke-width="1.3" opacity="{opacity}" stroke-linecap="round"/>'
+        )
+
+    for words in sizes:
+        x = x_pos(words)
+        add_range_bar(x - 4.0, before_ranges[words], BEFORE, 0.75)
+        add_range_bar(x + 4.0, after_ranges[words], AFTER, 0.45)
 
     # Area under the optimized curve, then both smooth curves.
     add(f'<path d="{area_curve}" fill="url(#areaGradient)"/>')

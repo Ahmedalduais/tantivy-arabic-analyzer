@@ -37,6 +37,10 @@ harness = false
 name = "index_bench"
 harness = false
 
+[[bench]]
+name = "memory_bench"
+harness = false
+
 [[example]]
 name = "snowball_demo"
 required-features = ["snowball"]

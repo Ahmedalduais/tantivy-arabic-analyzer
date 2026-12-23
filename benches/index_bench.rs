@@ -16,11 +16,17 @@
 //!   in-memory index, scaling from the 40 corpus documents to 400 and 4,000
 //!   documents (the 40 repeated 10 and 100 times). This isolates indexing
 //!   throughput from filesystem sync cost.
-//! - `query/100_queries_40_docs`: runs 100 queries (the 25 evaluation queries
-//!   cycled four times) against the 40-document index, each through the same
-//!   analyzer token check, `QueryParser`, and BM25 `TopDocs::with_limit(5)`
-//!   path used in `tests/evaluation.rs`. Throughput is reported in queries per
-//!   second; dividing the mean time by 100 gives the mean latency per query.
+//! - `query_primary/1000_queries_4000_docs`: runs 1,000 queries (the 25
+//!   evaluation queries cycled 40 times) against the 4,000-document in-memory
+//!   index, each through the same analyzer token check, `QueryParser`, and
+//!   BM25 `TopDocs::with_limit(5)` path used in `tests/evaluation.rs`.
+//! - `query_diagnostic/100_queries_40_docs`: the original smaller 100-query
+//!   batch (25 queries cycled four times) on the 40-document index, kept as a
+//!   diagnostic because run-to-run noise can exceed its differences.
+//!
+//! For both query groups throughput is reported in queries per second;
+//! dividing the Criterion mean batch time by the batch size gives the mean
+//! latency per query.
 
 #[path = "common/mod.rs"]
 mod common;
@@ -31,100 +37,14 @@ use std::time::Duration;
 use criterion::{BatchSize, Criterion, Throughput, criterion_group, criterion_main};
 use tantivy::collector::TopDocs;
 use tantivy::query::QueryParser;
-use tantivy::schema::{
-    Field, IndexRecordOption, STORED, STRING, Schema, TantivyDocument, TextFieldIndexing,
-    TextOptions,
-};
-use tantivy::{Index, Searcher, TantivyError};
-use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+use tantivy::{Index, Searcher};
 use tantivy_tokenizer_api::TokenStream;
 
-const WRITER_MEMORY_BUDGET: usize = 50 * 1024 * 1024;
+use common::index::{
+    IndexDoc, add_and_commit, build_schema, corpus_docs, register_analyzer, repeated_docs,
+};
+
 const TOP_K: usize = 5;
-const QUERY_REPETITIONS: usize = 4;
-
-#[derive(Clone, Copy)]
-struct Fields {
-    doc_id: Field,
-    title: Field,
-    body: Field,
-}
-
-#[derive(Clone, Debug)]
-struct IndexDoc {
-    doc_id: String,
-    title: String,
-    body: String,
-}
-
-fn text_options() -> TextOptions {
-    TextOptions::default().set_indexing_options(
-        TextFieldIndexing::default()
-            .set_tokenizer("arabic")
-            .set_index_option(IndexRecordOption::WithFreqsAndPositions),
-    )
-}
-
-fn build_schema() -> (Schema, Fields) {
-    let mut builder = Schema::builder();
-    let doc_id = builder.add_text_field("doc_id", STRING | STORED);
-    let title = builder.add_text_field("title", text_options());
-    let body = builder.add_text_field("body", text_options());
-    (
-        builder.build(),
-        Fields {
-            doc_id,
-            title,
-            body,
-        },
-    )
-}
-
-fn register_analyzer(index: &Index) {
-    index.tokenizers().register(
-        "arabic",
-        ArabicAnalyzer::new(ArabicAnalyzerConfig::default()),
-    );
-}
-
-fn corpus_docs() -> Vec<IndexDoc> {
-    common::load_corpus()
-        .into_iter()
-        .map(|doc| IndexDoc {
-            doc_id: doc.doc_id,
-            title: doc.title,
-            body: doc.body,
-        })
-        .collect()
-}
-
-fn repeated_docs(base: &[IndexDoc], copies: usize) -> Vec<IndexDoc> {
-    let mut docs = Vec::with_capacity(base.len() * copies);
-    for copy in 0..copies {
-        for doc in base {
-            docs.push(IndexDoc {
-                doc_id: format!("{}_copy{copy}", doc.doc_id),
-                title: doc.title.clone(),
-                body: doc.body.clone(),
-            });
-        }
-    }
-    docs
-}
-
-fn add_and_commit(index: &Index, fields: Fields, docs: &[IndexDoc]) -> Result<(), TantivyError> {
-    let mut writer = index.writer::<TantivyDocument>(WRITER_MEMORY_BUDGET)?;
-    for doc in docs {
-        let mut tantivy_doc = TantivyDocument::new();
-        tantivy_doc.add_text(fields.doc_id, doc.doc_id.as_str());
-        tantivy_doc.add_text(fields.title, doc.title.as_str());
-        tantivy_doc.add_text(fields.body, doc.body.as_str());
-        writer.add_document(tantivy_doc)?;
-    }
-    writer.commit()?;
-    writer.wait_merging_threads()?;
-    Ok(())
-}
 
 fn bench_indexing(c: &mut Criterion) {
     let base = corpus_docs();
@@ -225,42 +145,55 @@ fn run_queries(searcher: &Searcher, parser: &QueryParser, queries: &[(String, bo
     hits
 }
 
-fn bench_query(c: &mut Criterion) {
+fn build_queries(
+    index: &Index,
+    base_queries: &[common::QueryCase],
+    repetitions: usize,
+) -> Vec<(String, bool)> {
+    let mut queries = Vec::with_capacity(base_queries.len() * repetitions);
+    for _ in 0..repetitions {
+        for query in base_queries {
+            let has_tokens = analyzer_token_count(index, &query.text) > 0;
+            queries.push((query.text.clone(), has_tokens));
+        }
+    }
+    queries
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_query_benchmark(
+    c: &mut Criterion,
+    group_name: &str,
+    bench_name: &str,
+    docs: &[IndexDoc],
+    base_queries: &[common::QueryCase],
+    repetitions: usize,
+    sample_size: usize,
+) {
     let (schema, fields) = build_schema();
-    let tempdir = tempfile::tempdir().expect("create tempdir");
-    let index = Index::create_in_dir(tempdir.path(), schema).expect("create index");
+    let index = Index::create_in_ram(schema);
     register_analyzer(&index);
-    let docs = corpus_docs();
-    add_and_commit(&index, fields, &docs).expect("index evaluation corpus");
+    add_and_commit(&index, fields, docs).expect("index query corpus");
 
     let reader = index.reader().expect("open reader");
     let searcher = reader.searcher();
     let parser = QueryParser::for_index(&index, vec![fields.title, fields.body]);
-
-    let base_queries = common::load_queries();
-    assert_eq!(base_queries.len(), 25, "expected 25 evaluation queries");
-    let mut queries: Vec<(String, bool)> =
-        Vec::with_capacity(base_queries.len() * QUERY_REPETITIONS);
-    for _ in 0..QUERY_REPETITIONS {
-        for query in &base_queries {
-            let has_tokens = analyzer_token_count(&index, &query.text) > 0;
-            queries.push((query.text.clone(), has_tokens));
-        }
-    }
-    assert_eq!(queries.len(), 100, "query benchmark must run 100 queries");
+    let queries = build_queries(&index, base_queries, repetitions);
+    assert_eq!(queries.len(), base_queries.len() * repetitions);
 
     let warm_hits = run_queries(&searcher, &parser, &queries);
     println!(
-        "index_bench: indexed_docs={}, query_batch={} queries, total_hits={warm_hits}",
+        "index_bench: {group_name}/{bench_name}: indexed_docs={}, query_batch={}, total_hits={warm_hits}",
         docs.len(),
         queries.len()
     );
 
-    let mut group = c.benchmark_group("query");
+    let mut group = c.benchmark_group(group_name);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(3));
+    group.sample_size(sample_size);
     group.throughput(Throughput::Elements(queries.len() as u64));
-    group.bench_function("100_queries_40_docs", |b| {
+    group.bench_function(bench_name, |b| {
         b.iter(|| {
             run_queries(
                 black_box(&searcher),
@@ -271,13 +204,45 @@ fn bench_query(c: &mut Criterion) {
     });
     group.finish();
 
-    // Keep the index alive until after all queries are measured, then drop it
-    // before TempDir removes the directory (Windows).
+    // Keep the index alive until after all queries are measured, then drop it.
+    assert_eq!(
+        run_queries(&searcher, &parser, &queries),
+        warm_hits,
+        "query results must be stable"
+    );
     drop(searcher);
     drop(reader);
     drop(parser);
     drop(index);
-    drop(tempdir);
+}
+
+fn bench_query(c: &mut Criterion) {
+    let base_queries = common::load_queries();
+    assert_eq!(base_queries.len(), 25, "expected 25 evaluation queries");
+    let base = corpus_docs();
+    let docs_4k = repeated_docs(&base, 100);
+
+    // Primary query benchmark: a heavier batch on a 4,000-document index so
+    // the signal stands above short-batch scheduling noise.
+    run_query_benchmark(
+        c,
+        "query_primary",
+        "1000_queries_4000_docs",
+        &docs_4k,
+        &base_queries,
+        40,
+        10,
+    );
+    // Diagnostic: the original smaller batch, reported separately.
+    run_query_benchmark(
+        c,
+        "query_diagnostic",
+        "100_queries_40_docs",
+        &base,
+        &base_queries,
+        4,
+        100,
+    );
 }
 
 criterion_group!(benches, bench_indexing, bench_query);

@@ -151,27 +151,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.
-- Benchmarks and performance (S12): Criterion 0.5.1 benchmarks
-  (`benches/analyze_bench.rs`, `benches/index_bench.rs`, dev-dependency
-  `criterion = "0.5.1"` with `cargo_bench_support` only and `harness = false`).
-  Analysis benchmarks run 10,000-word unvocalized and fully vocalized batches
-  from `data/eval/corpus.tsv` through the default `arabic_search` analyzer plus
+- Benchmarks and performance (S12; revision 2026-12-24 after owner review): Criterion 0.5.1 benchmarks
+  (`benches/analyze_bench.rs`, `benches/index_bench.rs`,
+  `benches/memory_bench.rs`, dev-dependency `criterion = "0.5.1"` with
+  `cargo_bench_support` only and `harness = false`, shared TSV loaders and
+  Tantivy index helpers in `benches/common/`). Analysis benchmarks run
+  10,000-word unvocalized and fully vocalized batches from
+  `data/eval/corpus.tsv` through the default `arabic_search` analyzer plus
   1k/2k/5k/20k scaling points (throughput in input words/sec); indexing
   benchmarks build 40-document on-disk and 40/400/4,000-document in-memory
-  Tantivy 0.27 indexes; the query benchmark runs 100 queries (25 evaluation
-  queries × 4) against the 40-document index with BM25 top-5. `benches/README.md`
-  (Arabic) records the machine, versions, methodology, baseline and optimized
-  numbers, the noise caveats, and reproduce commands. `benches/render_chart.py`
-  (Python standard library only) reads `benches/data/s12_measurements.json` and
-  generates `benches/charts/throughput.svg`, a self-contained white-background
-  SVG with smooth PCHIP cubic curves of unvocalized throughput versus input
-  size (before vs after), a 200k words/sec target line, and stat cards; it is
-  embedded in `README.md` and `benches/README.md`. Primary results (median of
-  alternating rounds): 10k unvocalized 761k → 908k words/sec (+19.2%), 10k
-  vocalized 503k → 660k words/sec (+31.2%), 4,000-doc in-memory index 60.94 →
-  49.15 ms (−19.3%), comfortably above the ≥ 200k words/sec target; small-index
-  and query batch timings were noise-dominated and are reported without a
-  claimed delta.
+  Tantivy 0.27 indexes; queries run a primary 1,000-query batch on the
+  4,000-document in-memory index and a diagnostic 100-query batch on the
+  40-document index with BM25 top-5; `memory_bench` counts heap allocation
+  requests, requested bytes, peak live bytes, and retained bytes with a
+  counting global allocator and reports auxiliary process peak RSS for
+  indexing. `benches/README.md` (Arabic) records the machine, versions,
+  methodology (5 alternating rounds for analysis/scaling and 7 for
+  indexing/query; median of per-run Criterion means, raw per-round values in
+  `benches/data/s12_measurements.json`, schema `s12-benchmarks-v2`), memory
+  results, noise caveats, and reproduce commands. `benches/render_chart.py`
+  (Python standard library only) reads the JSON and generates
+  `benches/charts/throughput.svg`, a self-contained white-background SVG with
+  smooth PCHIP cubic curves of unvocalized throughput versus input size (before
+  vs after), min-max range bars across rounds, a 200k words/sec target line, and
+  stat cards; it is embedded in `README.md` and `benches/README.md`. Primary
+  results: 10k unvocalized 903k → 1.19M words/sec (+31.8%, faster in 5/5
+  rounds), 10k vocalized 563k → 782k (+38.8%), 4,000-doc in-memory index 53.59
+  → 44.98 ms (−16.1%, faster in 7/7 rounds), comfortably above the ≥ 200k
+  words/sec target; analysis allocation requests fell 3,156 → 528 (−83.3%)
+  unvocalized and 3,336 → 556 vocalized, while 4,000-doc index allocation
+  requests fell 86,183 → 47,385 (−45.0%) with unchanged peak/retained memory.
+  Query deltas (primary +4.6%, diagnostic +19.8%) remain within cross-round
+  noise and are reported as inconclusive.
 
 ### Changed
 
@@ -182,13 +193,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   normalization for tokens already canonical for lookup), plus
   `ArabicAnalyzer::build_pipeline` (`src/analyzer.rs`) now composes the
   concrete filter chain and boxes it once instead of boxing every stage.
-  Measured with alternating Criterion rounds on the same machine: unvocalized
-  10k analysis 761,462 → 907,550 words/sec (+19.2%), vocalized 10k analysis
-  503,172 → 659,960 words/sec (+31.2%), 4,000-document in-memory index
-  60.94 → 49.15 ms (−19.3%); the single first baseline run gives +33.4% and
-  +24.9% analysis throughput and 3.61 → 2.43 ms for the 100-query batch. Small
-  index builds and the 100-query batch were noise-dominated and are documented
-  as inconclusive. No public API or analysis output changed.
+  Measured with 5 alternating analysis rounds and 7 indexing/query rounds on the
+  same machine: unvocalized 10k analysis 902,848 → 1,189,887 words/sec
+  (+31.8%, faster in 5/5 rounds), vocalized 10k analysis 563,004 → 781,568
+  words/sec (+38.8%), and the 4,000-document in-memory index 53.59 → 44.98 ms
+  (−16.1%, faster in 7/7 rounds). Small index builds and both query batches
+  (1,000 queries / 4,000 docs and 100 queries / 40 docs) were noise-dominated
+  and are documented without a claimed delta. No public API, analysis output, or
+  dependency changed; analysis allocation requests dropped by 83.3% (one
+  token-stream allocation per document after optimization).
 
 ## [0.0.1] - 2026-12-22
 
