@@ -30,7 +30,7 @@
 use std::mem;
 
 use tantivy_tokenizer_api::{Token, TokenFilter, TokenStream, Tokenizer};
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 
 /// Tatweel (Arabic letter elongation), `U+0640`.
 const TATWEEL: char = '\u{0640}';
@@ -286,6 +286,9 @@ impl<T: TokenStream> TokenStream for NormalizationTokenStream<'_, T> {
     fn advance(&mut self) -> bool {
         while self.tail.advance() {
             let token = self.tail.token_mut();
+            if !may_change(&token.text, self.filter) {
+                return true;
+            }
             normalize_into(&token.text, self.filter, self.buffer);
             if self.buffer.is_empty() {
                 continue;
@@ -346,6 +349,34 @@ fn fold_digit(c: char) -> char {
     char::from_u32(ascii).unwrap_or(c)
 }
 
+/// Returns `true` when normalizing `input` with `filter` could change it or
+/// drop it.
+///
+/// This is a conservative fast-path check for [`NormalizationTokenStream`]:
+/// when the token is non-empty, already in NFC, and contains no character that
+/// an enabled option would remove or remap, `normalize_into` would copy the
+/// token unchanged, so the stream returns it directly without touching the
+/// scratch buffer.
+fn may_change(input: &str, filter: &NormalizationFilter) -> bool {
+    if input.is_empty() {
+        return true;
+    }
+    let has_mappable = input.chars().any(|c| {
+        (filter.strip_diacritics && is_stripped_diacritic(c))
+            || (filter.strip_tatweel && c == TATWEEL)
+            || (filter.normalize_alef
+                && matches!(
+                    c,
+                    ALEF_WITH_MADDA | ALEF_WITH_HAMZA_ABOVE | ALEF_WITH_HAMZA_BELOW | ALEF_WASLA
+                ))
+            || (filter.normalize_ta_marbuta && c == TEH_MARBUTA)
+            || (filter.normalize_alef_maksura && c == ALEF_MAKSURA)
+            || (filter.lowercase_latin && c.is_ascii_uppercase())
+            || (filter.normalize_digits && fold_digit(c) != c)
+    });
+    has_mappable || !matches!(is_nfc_quick(input.chars()), IsNormalized::Yes)
+}
+
 /// Writes the normalized form of `input` into `out`, replacing any previous
 /// content of `out`.
 pub(crate) fn normalize_into(input: &str, filter: &NormalizationFilter, out: &mut String) {
@@ -366,7 +397,10 @@ pub(crate) fn normalize_into(input: &str, filter: &NormalizationFilter, out: &mu
 
 #[cfg(test)]
 mod tests {
-    use super::{NormalizationFilter, fold_digit, is_stripped_diacritic, map_char, normalize_into};
+    use super::{
+        NormalizationFilter, fold_digit, is_stripped_diacritic, map_char, may_change,
+        normalize_into,
+    };
 
     #[test]
     fn stripped_diacritic_boundaries() {
@@ -498,6 +532,59 @@ mod tests {
         }
         assert_eq!(fold_digit('0'), '0');
         assert_eq!(fold_digit('a'), 'a');
+    }
+
+    #[test]
+    fn fast_path_matches_when_normalization_is_a_no_op() {
+        let filter = NormalizationFilter::default();
+
+        // Already NFC, no enabled mapping applies: skip copying.
+        for unchanged in ["كتاب", "مكتب", "hello", "123"] {
+            assert!(!may_change(unchanged, &filter), "no-op for {unchanged:?}");
+        }
+        // Empty tokens must still be dropped, never passed through.
+        assert!(may_change("", &filter));
+
+        // Every default-mapped class disables the fast path.
+        for changed in [
+            "أحمد",
+            "آدم",
+            "إلى",
+            "ٱلله",
+            "كِتَاب",
+            "هَٰذَا",
+            "كـــتاب",
+            "Hello",
+            "١٢٣",
+            "۱۲۳",
+            "ا\u{0654}حمد",
+        ] {
+            assert!(may_change(changed, &filter), "must normalize {changed:?}");
+        }
+
+        // Opt-in mappings are respected: with both disabled, ة and ى are
+        // already final and can take the fast path.
+        assert!(!may_change("مكتبة", &filter));
+        assert!(!may_change("مصطفى", &filter));
+        let reference = filter
+            .clone()
+            .normalize_ta_marbuta(true)
+            .normalize_alef_maksura(true);
+        assert!(may_change("مكتبة", &reference));
+        assert!(may_change("مصطفى", &reference));
+        assert!(!may_change("كتاب", &reference));
+
+        // Disabled removal options let their characters through unchanged.
+        let keep_harakat = filter.clone().strip_diacritics(false);
+        assert!(!may_change("كِتَاب", &keep_harakat));
+        let keep_tatweel = filter.clone().strip_tatweel(false);
+        assert!(!may_change("كـــتاب", &keep_tatweel));
+        let keep_digits = filter.clone().normalize_digits(false);
+        assert!(!may_change("١٢٣", &keep_digits));
+        let keep_case = filter.clone().lowercase_latin(false);
+        assert!(!may_change("Hello", &keep_case));
+        let keep_alef = filter.clone().normalize_alef(false);
+        assert!(!may_change("أحمد", &keep_alef));
     }
 
     #[test]

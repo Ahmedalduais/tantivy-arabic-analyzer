@@ -151,6 +151,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `arabic-cli` (`cli/` workspace member, run with `cargo run -p tantivy-arabic-cli`):
   interactive and one-shot tokenizer test console showing tokens, positions,
   and byte offsets.
+- Benchmarks and performance (S12): Criterion 0.5.1 benchmarks
+  (`benches/analyze_bench.rs`, `benches/index_bench.rs`, dev-dependency
+  `criterion = "0.5.1"` with `cargo_bench_support` only and `harness = false`).
+  Analysis benchmarks run 10,000-word unvocalized and fully vocalized batches
+  from `data/eval/corpus.tsv` through the default `arabic_search` analyzer plus
+  1k/2k/5k/20k scaling points (throughput in input words/sec); indexing
+  benchmarks build 40-document on-disk and 40/400/4,000-document in-memory
+  Tantivy 0.27 indexes; the query benchmark runs 100 queries (25 evaluation
+  queries × 4) against the 40-document index with BM25 top-5. `benches/README.md`
+  (Arabic) records the machine, versions, methodology, baseline and optimized
+  numbers, the noise caveats, and reproduce commands. `benches/render_chart.py`
+  (Python standard library only) reads `benches/data/s12_measurements.json` and
+  generates `benches/charts/throughput.svg`, a self-contained white-background
+  SVG with smooth PCHIP cubic curves of unvocalized throughput versus input
+  size (before vs after), a 200k words/sec target line, and stat cards; it is
+  embedded in `README.md` and `benches/README.md`. Primary results (median of
+  alternating rounds): 10k unvocalized 761k → 908k words/sec (+19.2%), 10k
+  vocalized 503k → 660k words/sec (+31.2%), 4,000-doc in-memory index 60.94 →
+  49.15 ms (−19.3%), comfortably above the ≥ 200k words/sec target; small-index
+  and query batch timings were noise-dominated and are reported without a
+  claimed delta.
+
+### Changed
+
+- Performance (S12): behavior-preserving fast paths in `NormalizationFilter`
+  (`src/normalize.rs`: `may_change` returns tokens unchanged when they are
+  non-empty, NFC, and no enabled option can alter them) and `StopWordFilter`
+  (`src/stopwords.rs`: `lookup_may_change` skips the second lookup
+  normalization for tokens already canonical for lookup), plus
+  `ArabicAnalyzer::build_pipeline` (`src/analyzer.rs`) now composes the
+  concrete filter chain and boxes it once instead of boxing every stage.
+  Measured with alternating Criterion rounds on the same machine: unvocalized
+  10k analysis 761,462 → 907,550 words/sec (+19.2%), vocalized 10k analysis
+  503,172 → 659,960 words/sec (+31.2%), 4,000-document in-memory index
+  60.94 → 49.15 ms (−19.3%); the single first baseline run gives +33.4% and
+  +24.9% analysis throughput and 3.61 → 2.43 ms for the 100-query batch. Small
+  index builds and the 100-query batch were noise-dominated and are documented
+  as inconclusive. No public API or analysis output changed.
 
 ## [0.0.1] - 2026-12-22
 

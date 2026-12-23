@@ -16,8 +16,61 @@ tokenizer, normalization, stop words, and stemming.
 > `tests/configuration.rs`. Quality evaluation is covered by
 > `tests/evaluation.rs` and the results report in `data/eval/report.md`
 > (`arabic_search` Recall@5 = 1.0000 vs 0.0000 for Tantivy's default analyzer).
-> Benchmarks and release packaging remain. The crate has not been published to
-> crates.io.
+> Benchmarks, the optimization pass, and the performance chart are in
+> [`benches/`](benches/README.md) (the default analyzer sustains 908k
+> words/sec on unvocalized and 660k words/sec on vocalized 10,000-word
+> batches; target ≥ 200k). Release packaging remains. The crate has not been
+> published to crates.io.
+
+## Performance
+
+![Arabic analysis throughput before and after optimization: white-background chart with smooth curves for the baseline and optimized analyzer](benches/charts/throughput.svg)
+
+The Criterion benchmarks in `benches/` measure the default `arabic_search`
+preset on workloads derived from the 40-document evaluation corpus:
+10,000-word batches for analysis (unvocalized prose and fully vocalized text,
+reported in input words per second) plus a 40-document Tantivy 0.27 index for
+disk/RAM indexing and a 100-query BM25 search batch. Because the test laptop
+was shared with ordinary desktop work, before/after figures are the median of
+alternating Criterion runs of the unoptimized and optimized binaries on the
+same machine (3 rounds for analysis, 5 for indexing and queries); raw per-round
+values are in [`benches/data/s12_measurements.json`](benches/data/s12_measurements.json).
+
+| Benchmark | Before | After | Change |
+|---|---:|---:|---:|
+| Analyze 10,000 unvocalized words | 13.13 ms (761k words/s) | 11.02 ms (**908k words/s**) | +19% throughput |
+| Analyze 10,000 vocalized words | 19.87 ms (503k words/s) | 15.15 ms (**660k words/s**) | +31% throughput |
+| Build a 4,000-document in-memory index | 60.94 ms | 49.15 ms | −19% time |
+| Build a 40-document on-disk index | 135.49 ms | 141.09 ms | noise-dominated (commit/fsync) |
+| 100 queries on the 40-document index | 2.92 ms (29 µs/query) | 4.13 ms (41 µs/query) | inconclusive (noise exceeds signal) |
+
+The analysis target of **≥ 200,000 words/sec** is met by a wide margin: about
+4.5× the target on unvocalized prose and 3.3× on fully vocalized text at 10,000
+words, with throughput staying between 921k and 953k words/sec from 1,000 to
+20,000 unvocalized words. A single first baseline run is also recorded in the
+measurements file: 864k → 1.15M words/sec (+33%) unvocalized, 549k → 686k
+(+25%) vocalized, and 3.61 → 2.43 ms for the 100-query batch.
+
+The optimization is behavior-preserving and adds no dependency: it adds fast
+paths in `NormalizationFilter` (`src/normalize.rs`) and `StopWordFilter`
+(`src/stopwords.rs`) that skip no-op normalization and the second
+lookup-canonicalization pass for already-normalized tokens, and builds the
+analyzer pipeline as one concrete chain boxed once in `src/analyzer.rs`.
+Golden vectors, configuration and edge-case suites, and quality evaluation
+(`Recall@5 = 1.0000`) remain green.
+
+```bash
+cargo bench                          # both benchmark targets
+cargo bench --bench analyze_bench    # analysis throughput only
+cargo bench --bench index_bench      # indexing + query batch only
+python -X utf8 benches/render_chart.py  # regenerate the SVG from the JSON data
+```
+
+Full methodology, machine details, scaling results, noise caveats, and the
+optimization notes are in [`benches/README.md`](benches/README.md). The chart
+is generated from the recorded JSON by
+[`benches/render_chart.py`](benches/render_chart.py) (Python standard library
+only).
 
 ## Usage
 
@@ -614,7 +667,7 @@ cargo run --example snowball_demo --features snowball
 
 ## Planned scope (v0.1.0)
 
-- Benchmarks and final documentation/CI packaging for 0.1.0.
+- Final documentation, release packaging, and CI hardening for 0.1.0.
 
 ## Repository layout
 
@@ -634,6 +687,11 @@ cargo run --example snowball_demo --features snowball
   evaluation on the bundled corpus with Recall@5 gates (`evaluation.rs`),
   edge-case hardening and `proptest` properties (`edge_cases.rs`), and Snowball
   tests behind the `snowball` feature.
+- `benches/` — Criterion benchmarks (`analyze_bench.rs` for analysis
+  throughput, `index_bench.rs` for indexing and query batches), recorded
+  measurements (`data/s12_measurements.json`), the white-background chart
+  generator and SVG (`render_chart.py`, `charts/throughput.svg`), and the
+  performance report ([`benches/README.md`](benches/README.md)).
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus and results report
   (`data/eval/report.md`), SQLite mirror, licenses, and build/validation

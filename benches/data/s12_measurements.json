@@ -1,0 +1,286 @@
+{
+  "schema": "s12-benchmarks-v1",
+  "sprint": "S12",
+  "measured_on": "2026-12-23",
+  "environment": {
+    "machine": "Lenovo ThinkPad 20EQS3B200 (laptop, shared with normal desktop work during measurement)",
+    "os": "Windows 10 Pro (10.0.19045)",
+    "cpu": "Intel Xeon E3-1505M v5 @ 2.80 GHz",
+    "cores": 4,
+    "logical_processors": 8,
+    "memory_gib": 15.8,
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "1.99.1 (5f94df478 2026-08-27)",
+    "host": "x86_64-pc-windows-msvc",
+    "profile": "bench (Cargo release profile defaults)",
+    "power_plan": "Balanced"
+  },
+  "versions": {
+    "crate": "0.0.1",
+    "tantivy": "0.27.0",
+    "criterion": "0.5.1",
+    "criterion_features": [
+      "cargo_bench_support"
+    ]
+  },
+  "methodology": {
+    "analyzer": "ArabicAnalyzerConfig::default() = arabic_search (normalization with all 7 options, 442 stop words, light stemmer)",
+    "statistic": "Criterion mean point estimate (seconds per batch iteration, 10000 words for analyze_bench)",
+    "aggregation": "Before and after executables were built once from identical bench sources and run alternately on the same machine. Reported before/after values are the median of the per-run Criterion mean estimates (3 rounds for analysis; 5 rounds for indexing and query).",
+    "analysis_order": [
+      "before",
+      "after",
+      "before",
+      "after",
+      "before",
+      "after"
+    ],
+    "index_query_order": [
+      "before",
+      "after",
+      "before",
+      "after",
+      "before",
+      "after",
+      "after",
+      "before",
+      "after",
+      "before"
+    ],
+    "noise": "The laptop was used for normal desktop work during measurement and showed large run-to-run swings. Raw per-round values are kept below. The primary single-run baseline recorded before optimization is kept in baseline_single_run."
+  },
+  "analysis": {
+    "unvocalized_10k": {
+      "words": 10000,
+      "docs": 528,
+      "tokens": 8458,
+      "before_seconds": 0.01313262366666666,
+      "after_seconds": 0.011018672666666667,
+      "before_rounds_ms": [
+        15.8941315,
+        13.13262366666666,
+        11.742282666666664
+      ],
+      "after_rounds_ms": [
+        9.8423675,
+        11.018672666666667,
+        11.56369466666667
+      ]
+    },
+    "vocalized_10k": {
+      "words": 10000,
+      "docs": 556,
+      "tokens": 8889,
+      "before_seconds": 0.0198739245,
+      "after_seconds": 0.015152428499999999,
+      "before_rounds_ms": [
+        20.6762995,
+        19.8739245,
+        19.5927885
+      ],
+      "after_rounds_ms": [
+        15.1524285,
+        15.796944,
+        15.072739
+      ]
+    }
+  },
+  "scaling_unvocalized": [
+    {
+      "words": 1000,
+      "before_seconds": 0.0014838449150768854,
+      "after_seconds": 0.001048900052877923,
+      "before_rounds_ms": [
+        1.4838449150768853,
+        1.4849368080178362,
+        1.4169806098329605
+      ],
+      "after_rounds_ms": [
+        0.9589520702931507,
+        1.0489000528779229,
+        1.4209425154228956
+      ]
+    },
+    {
+      "words": 2000,
+      "before_seconds": 0.002561325972246413,
+      "after_seconds": 0.002103830531624155,
+      "before_rounds_ms": [
+        2.352363075430968,
+        2.561325972246413,
+        3.001691936429434
+      ],
+      "after_rounds_ms": [
+        1.9759659670212066,
+        2.103830531624155,
+        2.9724745897957248
+      ]
+    },
+    {
+      "words": 5000,
+      "before_seconds": 0.006550014138105619,
+      "after_seconds": 0.005279730050277161,
+      "before_rounds_ms": [
+        5.775790921937496,
+        6.5500141381056185,
+        8.899280476190476
+      ],
+      "after_rounds_ms": [
+        5.279730050277161,
+        5.116307002246203,
+        6.841271786500754
+      ]
+    },
+    {
+      "words": 20000,
+      "before_seconds": 0.027079844444444435,
+      "after_seconds": 0.021715383333333334,
+      "before_rounds_ms": [
+        23.591204444444443,
+        27.079844444444436,
+        27.115775555555548
+      ],
+      "after_rounds_ms": [
+        21.715383333333335,
+        20.851666666666667,
+        29.553303333333332
+      ]
+    }
+  ],
+  "chart_scaling_unvocalized": [
+    {
+      "words": 1000,
+      "before_seconds": 0.0014838449150768854,
+      "after_seconds": 0.001048900052877923
+    },
+    {
+      "words": 2000,
+      "before_seconds": 0.002561325972246413,
+      "after_seconds": 0.002103830531624155
+    },
+    {
+      "words": 5000,
+      "before_seconds": 0.006550014138105619,
+      "after_seconds": 0.005279730050277161
+    },
+    {
+      "words": 10000,
+      "before_seconds": 0.01313262366666666,
+      "after_seconds": 0.011018672666666667
+    },
+    {
+      "words": 20000,
+      "before_seconds": 0.027079844444444435,
+      "after_seconds": 0.021715383333333334
+    }
+  ],
+  "indexing_disk": {
+    "40_docs": {
+      "docs": 40,
+      "before_seconds": 0.135485945,
+      "after_seconds": 0.14108547500000002,
+      "before_rounds_ms": [
+        130.163235,
+        133.640605,
+        143.523475,
+        135.538375,
+        135.485945
+      ],
+      "after_rounds_ms": [
+        131.44461,
+        141.085475,
+        144.589645,
+        145.986745,
+        138.283555
+      ]
+    }
+  },
+  "indexing_ram": {
+    "40_docs": {
+      "docs": 40,
+      "before_seconds": 0.014168193155337459,
+      "after_seconds": 0.015359917907280992,
+      "before_rounds_ms": [
+        14.168193155337459,
+        17.749261861607025,
+        14.088836702823233,
+        13.48712809596308,
+        14.341633419491927
+      ],
+      "after_rounds_ms": [
+        17.398839689332465,
+        13.564595807144116,
+        15.717109263408634,
+        15.359917907280993,
+        13.736503959039991
+      ]
+    },
+    "400_docs": {
+      "docs": 400,
+      "before_seconds": 0.017015493534695142,
+      "after_seconds": 0.016579187571335287,
+      "before_rounds_ms": [
+        21.876345,
+        23.696443,
+        16.915461540957104,
+        17.015493534695143,
+        16.092658865684733
+      ],
+      "after_rounds_ms": [
+        22.216095,
+        17.108377887289592,
+        16.579187571335286,
+        16.087098481688543,
+        16.23286026372282
+      ]
+    },
+    "4000_docs": {
+      "docs": 4000,
+      "before_seconds": 0.06094168,
+      "after_seconds": 0.04915083666666667,
+      "before_rounds_ms": [
+        79.911135,
+        64.21344,
+        60.94168,
+        54.031915,
+        53.21859
+      ],
+      "after_rounds_ms": [
+        59.6145225,
+        55.0114475,
+        47.425675,
+        49.15083666666667,
+        47.377228333333335
+      ]
+    }
+  },
+  "query_batch_100": {
+    "queries": 100,
+    "docs": 40,
+    "before_seconds": 0.002920435545454545,
+    "after_seconds": 0.004127648875,
+    "before_rounds_ms": [
+      2.9266046363636367,
+      2.4324283636363644,
+      3.5612448888888886,
+      2.920435545454545,
+      2.67131490909091
+    ],
+    "after_rounds_ms": [
+      4.76642125,
+      2.384709000000001,
+      4.127648875,
+      4.8991085,
+      1.7899585555555564
+    ]
+  },
+  "baseline_single_run": {
+    "note": "First standalone Criterion baselines saved with --save-baseline before (unoptimized) and the first full optimized run --save-baseline after, before the alternating-run methodology above.",
+    "unvocalized_10k_before_seconds": 0.011571630666666671,
+    "unvocalized_10k_after_seconds": 0.008677217000000001,
+    "vocalized_10k_before_seconds": 0.0182013675,
+    "vocalized_10k_after_seconds": 0.0145756,
+    "query_before_seconds": 0.003607466444444444,
+    "query_after_seconds": 0.0024312216666666662
+  }
+}

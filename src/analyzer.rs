@@ -87,32 +87,51 @@ impl Tokenizer for DynTokenizer {
     }
 }
 
+/// Wraps `pipeline` in the optional stemming stage, then erases the full
+/// concrete chain behind a single box.
+///
+/// Keeping the chain concrete until this final step (instead of boxing every
+/// stage) means each document allocates one token-stream box rather than one
+/// per stage, and each token goes through one dynamic dispatch instead of one
+/// per stage.
+fn box_with_stemmer<T: Tokenizer>(pipeline: T, stemmer: Option<StemmerKind>) -> DynTokenizer {
+    match stemmer {
+        Some(kind) => {
+            DynTokenizer::new(StemmerFilter::default().with_kind(kind).transform(pipeline))
+        }
+        None => DynTokenizer::new(pipeline),
+    }
+}
+
 /// Assembles the configured tokenizer and filter chain.
 fn build_pipeline(config: &ArabicAnalyzerConfig) -> DynTokenizer {
-    let mut pipeline = DynTokenizer::new(ArabicTokenizer::new());
-
-    if config.normalize {
-        let normalization = NormalizationFilter::default()
+    let normalization = || {
+        NormalizationFilter::default()
             .strip_diacritics(config.strip_diacritics)
             .strip_tatweel(config.strip_tatweel)
             .normalize_alef(config.normalize_alef)
             .normalize_ta_marbuta(config.normalize_ta_marbuta)
             .normalize_alef_maksura(config.normalize_alef_maksura)
             .lowercase_latin(config.lowercase_latin)
-            .normalize_digits(config.normalize_digits);
-        pipeline = DynTokenizer::new(normalization.transform(pipeline));
-    }
+            .normalize_digits(config.normalize_digits)
+    };
 
-    if config.stopwords.is_enabled() {
-        pipeline = DynTokenizer::new(config.stopwords.clone().transform(pipeline));
+    match (config.normalize, config.stopwords.is_enabled()) {
+        (true, true) => {
+            let pipeline = normalization().transform(ArabicTokenizer::new());
+            let pipeline = config.stopwords.clone().transform(pipeline);
+            box_with_stemmer(pipeline, config.stemmer)
+        }
+        (true, false) => {
+            let pipeline = normalization().transform(ArabicTokenizer::new());
+            box_with_stemmer(pipeline, config.stemmer)
+        }
+        (false, true) => {
+            let pipeline = config.stopwords.clone().transform(ArabicTokenizer::new());
+            box_with_stemmer(pipeline, config.stemmer)
+        }
+        (false, false) => box_with_stemmer(ArabicTokenizer::new(), config.stemmer),
     }
-
-    if let Some(kind) = config.stemmer {
-        let stemmer = StemmerFilter::default().with_kind(kind);
-        pipeline = DynTokenizer::new(stemmer.transform(pipeline));
-    }
-
-    pipeline
 }
 
 /// Ready-to-use Arabic analyzer for Tantivy.
