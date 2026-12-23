@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580" role="img" aria-labelledby="chart-title chart-desc">
 <title id="chart-title">Arabic analysis throughput before and after optimization</title>
-<desc id="chart-desc">White-background line chart of tantivy-arabic-analyzer throughput in words per second across input sizes from 1,000 to 20,000 words, comparing the baseline and the optimized analyzer.</desc>
+<desc id="chart-desc">White-background line chart of tantivy-arabic-analyzer throughput in words per second across input sizes from 1,000 to 20,000 words, comparing the baseline and the optimized analyzer. Vertical bars at each point show the minimum to maximum throughput across the alternating measurement rounds.</desc>
 <defs>
 <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb" stop-opacity="0.16"/><stop offset="100%" stop-color="#2563eb" stop-opacity="0.02"/></linearGradient>
 </defs>
 <rect width="960" height="580" fill="#ffffff"/>
 <rect x="0.5" y="0.5" width="959" height="579" rx="16" fill="none" stroke="#e2e8f0"/>
 <text x="56" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#0f172a">Arabic analysis throughput</text>
-<text x="56" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#64748b">arabic_search &#183; unvocalized evaluation corpus &#183; Criterion mean &#183; median of 3 alternating rounds</text>
+<text x="56" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#64748b">arabic_search &#183; unvocalized evaluation corpus &#183; Criterion mean &#183; median of alternating rounds &#183; bars = min&#8211;max across rounds</text>
 <line x1="642.0" y1="48.0" x2="668.0" y2="48.0" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
 <circle cx="655.0" cy="48.0" r="4.2" fill="#ffffff" stroke="#94a3b8" stroke-width="2.2"/>
 <text x="676.0" y="52.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#64748b">Before</text>
@@ -16,21 +16,53 @@
 <circle cx="765.0" cy="48.0" r="4.2" fill="#ffffff" stroke="#2563eb" stroke-width="2.2"/>
 <text x="786.0" y="52.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#64748b">After optimization</text>
 <text x="84.00" y="390.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">0</text>
-<line x1="96.00" y1="321.00" x2="900.00" y2="321.00" stroke="#e8edf4" stroke-width="1"/>
-<text x="84.00" y="325.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">250k</text>
-<line x1="96.00" y1="256.00" x2="900.00" y2="256.00" stroke="#e8edf4" stroke-width="1"/>
-<text x="84.00" y="260.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">500k</text>
-<line x1="96.00" y1="191.00" x2="900.00" y2="191.00" stroke="#e8edf4" stroke-width="1"/>
-<text x="84.00" y="195.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">750k</text>
+<line x1="96.00" y1="334.00" x2="900.00" y2="334.00" stroke="#e8edf4" stroke-width="1"/>
+<text x="84.00" y="338.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">250k</text>
+<line x1="96.00" y1="282.00" x2="900.00" y2="282.00" stroke="#e8edf4" stroke-width="1"/>
+<text x="84.00" y="286.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">500k</text>
+<line x1="96.00" y1="230.00" x2="900.00" y2="230.00" stroke="#e8edf4" stroke-width="1"/>
+<text x="84.00" y="234.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">750k</text>
+<line x1="96.00" y1="178.00" x2="900.00" y2="178.00" stroke="#e8edf4" stroke-width="1"/>
+<text x="84.00" y="182.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">1M</text>
 <line x1="96.00" y1="126.00" x2="900.00" y2="126.00" stroke="#e8edf4" stroke-width="1"/>
-<text x="84.00" y="130.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">1M</text>
+<text x="84.00" y="130.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="end">1.25M</text>
 <line x1="96.00" y1="386.00" x2="900.00" y2="386.00" stroke="#cbd5e1" stroke-width="1.2"/>
 <text x="26" y="256.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="middle" transform="rotate(-90 26 256.00)">Throughput (words / second)</text>
-<line x1="96.00" y1="334.00" x2="900.00" y2="334.00" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.85"/>
-<text x="900.00" y="327.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#15803d" text-anchor="end">target &#8805; 200k words/s</text>
-<path d="M 130.00 138.12 C 186.76 138.36, 243.53 138.59, 300.29 138.83 C 375.33 139.15, 450.37 139.16, 525.41 139.78 C 582.18 140.24, 638.94 150.04, 695.71 150.04 C 752.47 150.04, 809.24 150.00, 866.00 146.54 L 866.00 386.00 L 130.00 386.00 Z" fill="url(#areaGradient)"/>
-<path d="M 130.00 210.78 C 186.76 197.03, 243.53 182.98, 300.29 182.98 C 375.33 182.98, 450.37 187.16, 525.41 187.53 C 582.18 187.80, 638.94 187.72, 695.71 188.02 C 752.47 188.32, 809.24 191.08, 866.00 193.98" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 130.00 138.12 C 186.76 138.36, 243.53 138.59, 300.29 138.83 C 375.33 139.15, 450.37 139.16, 525.41 139.78 C 582.18 140.24, 638.94 150.04, 695.71 150.04 C 752.47 150.04, 809.24 150.00, 866.00 146.54" fill="none" stroke="#2563eb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="96.00" y1="344.40" x2="900.00" y2="344.40" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.85"/>
+<text x="900.00" y="337.40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#15803d" text-anchor="end">target &#8805; 200k words/s</text>
+<line x1="126.00" y1="202.31" x2="126.00" y2="247.61" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="121.50" y1="202.31" x2="130.50" y2="202.31" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="121.50" y1="247.61" x2="130.50" y2="247.61" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="134.00" y1="128.19" x2="134.00" y2="154.18" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="129.50" y1="128.19" x2="138.50" y2="128.19" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="129.50" y1="154.18" x2="138.50" y2="154.18" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="296.29" y1="194.35" x2="296.29" y2="208.23" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="291.79" y1="194.35" x2="300.79" y2="194.35" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="291.79" y1="208.23" x2="300.79" y2="208.23" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="304.29" y1="138.50" x2="304.29" y2="156.52" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="299.79" y1="138.50" x2="308.79" y2="138.50" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="299.79" y1="156.52" x2="308.79" y2="156.52" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="521.41" y1="189.86" x2="521.41" y2="213.45" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="516.91" y1="189.86" x2="525.91" y2="189.86" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="516.91" y1="213.45" x2="525.91" y2="213.45" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="529.41" y1="127.70" x2="529.41" y2="154.18" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="524.91" y1="127.70" x2="533.91" y2="127.70" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="524.91" y1="154.18" x2="533.91" y2="154.18" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="691.71" y1="190.62" x2="691.71" y2="225.97" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="687.21" y1="190.62" x2="696.21" y2="190.62" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="687.21" y1="225.97" x2="696.21" y2="225.97" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="699.71" y1="133.25" x2="699.71" y2="152.33" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="695.21" y1="133.25" x2="704.21" y2="133.25" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="695.21" y1="152.33" x2="704.21" y2="152.33" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="862.00" y1="190.29" x2="862.00" y2="214.60" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="857.50" y1="190.29" x2="866.50" y2="190.29" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="857.50" y1="214.60" x2="866.50" y2="214.60" stroke="#94a3b8" stroke-width="1.3" opacity="0.75" stroke-linecap="round"/>
+<line x1="870.00" y1="134.43" x2="870.00" y2="161.38" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="865.50" y1="134.43" x2="874.50" y2="134.43" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<line x1="865.50" y1="161.38" x2="874.50" y2="161.38" stroke="#2563eb" stroke-width="1.3" opacity="0.45" stroke-linecap="round"/>
+<path d="M 130.00 133.91 C 186.76 140.25, 243.53 144.67, 300.29 144.67 C 375.33 144.67, 450.37 133.56, 525.41 133.56 C 582.18 133.56, 638.94 136.56, 695.71 138.50 C 752.47 140.45, 809.24 142.90, 866.00 145.65 L 866.00 386.00 L 130.00 386.00 Z" fill="url(#areaGradient)"/>
+<path d="M 130.00 233.55 C 186.76 219.08, 243.53 204.99, 300.29 201.22 C 375.33 196.23, 450.37 192.49, 525.41 192.49 C 582.18 192.49, 638.94 198.21, 695.71 198.21 C 752.47 198.21, 809.24 197.91, 866.00 195.71" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 130.00 133.91 C 186.76 140.25, 243.53 144.67, 300.29 144.67 C 375.33 144.67, 450.37 133.56, 525.41 133.56 C 582.18 133.56, 638.94 136.56, 695.71 138.50 C 752.47 140.45, 809.24 142.90, 866.00 145.65" fill="none" stroke="#2563eb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="130.00" y1="386.00" x2="130.00" y2="391.00" stroke="#cbd5e1" stroke-width="1.2"/>
 <text x="130.00" y="408.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">1k</text>
 <line x1="300.29" y1="386.00" x2="300.29" y2="391.00" stroke="#cbd5e1" stroke-width="1.2"/>
@@ -42,36 +74,36 @@
 <line x1="866.00" y1="386.00" x2="866.00" y2="391.00" stroke="#cbd5e1" stroke-width="1.2"/>
 <text x="866.00" y="408.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">20k</text>
 <text x="498.00" y="430.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">Input size (words, log scale)</text>
-<circle cx="695.71" cy="150.04" r="10" fill="none" stroke="#2563eb" stroke-width="2" opacity="0.18"/>
-<circle cx="130.00" cy="210.78" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
-<circle cx="300.29" cy="182.98" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
-<circle cx="525.41" cy="187.53" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
-<circle cx="695.71" cy="188.02" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
-<circle cx="866.00" cy="193.98" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
-<circle cx="130.00" cy="138.12" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
-<circle cx="300.29" cy="138.83" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
-<circle cx="525.41" cy="139.78" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
-<circle cx="695.71" cy="150.04" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
-<circle cx="866.00" cy="146.54" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
-<text x="695.71" y="137.04" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1d4ed8" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">908k</text>
-<text x="695.71" y="209.02" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">761k</text>
+<circle cx="695.71" cy="138.50" r="10" fill="none" stroke="#2563eb" stroke-width="2" opacity="0.18"/>
+<circle cx="130.00" cy="233.55" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
+<circle cx="300.29" cy="201.22" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
+<circle cx="525.41" cy="192.49" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
+<circle cx="695.71" cy="198.21" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
+<circle cx="866.00" cy="195.71" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="2.4"/>
+<circle cx="130.00" cy="133.91" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+<circle cx="300.29" cy="144.67" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+<circle cx="525.41" cy="133.56" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+<circle cx="695.71" cy="138.50" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+<circle cx="866.00" cy="145.65" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+<text x="695.71" y="125.50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1d4ed8" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1.19M</text>
+<text x="695.71" y="219.21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">903k</text>
 <rect x="56.00" y="452.00" width="272.00" height="88.00" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
 <text x="72.00" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748b">UNVOCALIZED &#183; 10K WORDS</text>
 <rect x="275.20" y="461.00" width="38.80" height="20" rx="10" fill="#dcfce7"/>
-<text x="294.60" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d" text-anchor="middle">+19%</text>
-<text x="72.00" y="507.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#94a3b8"><tspan font-size="22" font-weight="700">761k</tspan><tspan dx="8" font-size="16">&#8594;</tspan><tspan dx="8" font-size="23" font-weight="700" fill="#1d4ed8">908k</tspan><tspan dx="5" font-size="11" font-weight="600" fill="#64748b"> words/s</tspan></text>
+<text x="294.60" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d" text-anchor="middle">+32%</text>
+<text x="72.00" y="507.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#94a3b8"><tspan font-size="22" font-weight="700">903k</tspan><tspan dx="8" font-size="16">&#8594;</tspan><tspan dx="8" font-size="23" font-weight="700" fill="#1d4ed8">1.19M</tspan><tspan dx="5" font-size="11" font-weight="600" fill="#64748b"> words/s</tspan></text>
 <text x="72.00" y="526.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">unvocalized prose &#183; 528 docs</text>
 <rect x="344.00" y="452.00" width="272.00" height="88.00" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
 <text x="360.00" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748b">VOCALIZED &#183; 10K WORDS</text>
 <rect x="563.20" y="461.00" width="38.80" height="20" rx="10" fill="#dcfce7"/>
-<text x="582.60" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d" text-anchor="middle">+31%</text>
-<text x="360.00" y="507.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#94a3b8"><tspan font-size="22" font-weight="700">503k</tspan><tspan dx="8" font-size="16">&#8594;</tspan><tspan dx="8" font-size="23" font-weight="700" fill="#1d4ed8">660k</tspan><tspan dx="5" font-size="11" font-weight="600" fill="#64748b"> words/s</tspan></text>
+<text x="582.60" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d" text-anchor="middle">+39%</text>
+<text x="360.00" y="507.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#94a3b8"><tspan font-size="22" font-weight="700">563k</tspan><tspan dx="8" font-size="16">&#8594;</tspan><tspan dx="8" font-size="23" font-weight="700" fill="#1d4ed8">782k</tspan><tspan dx="5" font-size="11" font-weight="600" fill="#64748b"> words/s</tspan></text>
 <text x="360.00" y="526.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">fully vocalized text &#183; 556 docs</text>
 <rect x="632.00" y="452.00" width="272.00" height="88.00" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
 <text x="648.00" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748b">INDEX BUILD &#183; 4,000 DOCS</text>
 <rect x="851.20" y="461.00" width="38.80" height="20" rx="10" fill="#dcfce7"/>
-<text x="870.60" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d" text-anchor="middle">−19%</text>
-<text x="648.00" y="507.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#94a3b8"><tspan font-size="22" font-weight="700">60.94</tspan><tspan dx="8" font-size="16">&#8594;</tspan><tspan dx="8" font-size="23" font-weight="700" fill="#1d4ed8">49.15</tspan><tspan dx="5" font-size="11" font-weight="600" fill="#64748b"> ms</tspan></text>
+<text x="870.60" y="475.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d" text-anchor="middle">−16%</text>
+<text x="648.00" y="507.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#94a3b8"><tspan font-size="22" font-weight="700">53.59</tspan><tspan dx="8" font-size="16">&#8594;</tspan><tspan dx="8" font-size="23" font-weight="700" fill="#1d4ed8">44.98</tspan><tspan dx="5" font-size="11" font-weight="600" fill="#64748b"> ms</tspan></text>
 <text x="648.00" y="526.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">in-memory Tantivy index &#183; 4,000 docs</text>
-<text x="480.00" y="562" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#94a3b8" text-anchor="middle">Measured 2026-12-23 &#183; Windows 10 Pro &#183; Intel Xeon E3-1505M v5 (4c/8t) &#183; 15.8 GB RAM &#183; rustc 1.99.1 &#183; Criterion 0.5.1</text>
+<text x="480.00" y="562" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#94a3b8" text-anchor="middle">Measured 2026-12-24 &#183; Windows 10 Pro &#183; Intel Xeon E3-1505M v5 (4c/8t) &#183; 15.8 GB RAM &#183; rustc 1.99.1 &#183; Criterion 0.5.1</text>
 </svg>
