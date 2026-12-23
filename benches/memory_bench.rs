@@ -225,7 +225,7 @@ fn process_peak_rss_bytes() -> Option<usize> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     for line in status.lines() {
         if let Some(rest) = line.strip_prefix("VmHWM:") {
-            let kb: usize = rest.trim().split_whitespace().next()?.parse().ok()?;
+            let kb: usize = rest.split_whitespace().next()?.parse().ok()?;
             return Some(kb * 1024);
         }
     }
