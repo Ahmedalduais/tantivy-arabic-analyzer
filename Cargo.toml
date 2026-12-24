@@ -12,6 +12,9 @@ keywords = ["arabic", "tantivy", "tokenizer", "search", "nlp"]
 categories = ["text-processing", "internationalization"]
 exclude = ["agent.md", "cli", "fuzz", ".github", ".gitignore", "rust-toolchain.toml", "rustfmt.toml"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [workspace]
 members = ["cli"]
 exclude = ["fuzz"]
