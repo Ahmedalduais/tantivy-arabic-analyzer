@@ -68,12 +68,29 @@ use std::borrow::Cow;
 ///
 /// [`StemmerKind::Light`] is the default. The `Snowball` variant requires the
 /// optional `snowball` feature; without it, only `Light` exists.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::StemmerKind;
+///
+/// assert_eq!(StemmerKind::default(), StemmerKind::Light);
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum StemmerKind {
     /// Light Arabic stemmer modeled on Lucene's `ArabicStemmer` (Apache-2.0).
     ///
     /// It removes at most one prefix and scans the suffix table once, keeping
     /// at least two characters. This is the default stemmer.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StemmerKind;
+    ///
+    /// let kind = StemmerKind::Light;
+    /// assert_eq!(kind, StemmerKind::default());
+    /// ```
     #[default]
     Light,
     /// More aggressive Snowball Arabic stemmer (requires the `snowball`
@@ -83,6 +100,15 @@ pub enum StemmerKind {
     /// more spelling variants together, improving recall at the cost of some
     /// precision. It is available only when the crate is built with the
     /// `snowball` feature.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{StemmerFilter, StemmerKind};
+    ///
+    /// let filter = StemmerFilter::new().with_kind(StemmerKind::Snowball);
+    /// assert_eq!(filter.kind(), StemmerKind::Snowball);
+    /// ```
     #[cfg(feature = "snowball")]
     Snowball,
 }
@@ -128,6 +154,15 @@ pub struct StemmerFilter {
 impl StemmerFilter {
     /// Creates a filter using the default [`StemmerKind::Light`] stemmer.
     /// This is the same as [`StemmerFilter::default`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{StemmerFilter, StemmerKind};
+    ///
+    /// let filter = StemmerFilter::new();
+    /// assert_eq!(filter.kind(), StemmerKind::Light);
+    /// ```
     pub const fn new() -> Self {
         Self {
             kind: StemmerKind::Light,
@@ -150,6 +185,14 @@ impl StemmerFilter {
     }
 
     /// Returns the stemming algorithm used by this filter.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{StemmerFilter, StemmerKind};
+    ///
+    /// assert_eq!(StemmerFilter::default().kind(), StemmerKind::Light);
+    /// ```
     pub const fn kind(&self) -> StemmerKind {
         self.kind
     }
@@ -168,6 +211,18 @@ impl TokenFilter for StemmerFilter {
 }
 
 /// [`Tokenizer`] produced by applying [`StemmerFilter`] to another tokenizer.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicTokenizer, StemmerFilter};
+/// use tantivy_tokenizer_api::{TokenFilter, TokenStream, Tokenizer};
+///
+/// let mut tokenizer = StemmerFilter::default().transform(ArabicTokenizer::new());
+/// let mut stream = tokenizer.token_stream("المكتبات");
+/// assert!(stream.advance());
+/// assert_eq!(stream.token().text, "مكتب");
+/// ```
 #[derive(Clone, Debug)]
 pub struct StemmerTokenizer<T> {
     tokenizer: T,
@@ -189,6 +244,18 @@ impl<T: Tokenizer> Tokenizer for StemmerTokenizer<T> {
 }
 
 /// [`TokenStream`] produced by [`StemmerTokenizer`].
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicTokenizer, StemmerFilter};
+/// use tantivy_tokenizer_api::{TokenFilter, TokenStream, Tokenizer};
+///
+/// let mut tokenizer = StemmerFilter::default().transform(ArabicTokenizer::new());
+/// let mut stream = tokenizer.token_stream("المكتبات");
+/// assert!(stream.advance());
+/// assert_eq!(stream.token().text, "مكتب");
+/// ```
 pub struct StemmerTokenStream<'a, T> {
     tail: T,
     kind: StemmerKind,

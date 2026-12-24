@@ -210,6 +210,15 @@ impl ArabicAnalyzer {
     ///
     /// This is the same as [`ArabicAnalyzer::default`] and
     /// `ArabicAnalyzer::new(ArabicAnalyzerConfig::arabic_search())`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+    ///
+    /// let analyzer = ArabicAnalyzer::arabic_search();
+    /// assert_eq!(analyzer.config(), &ArabicAnalyzerConfig::arabic_search());
+    /// ```
     pub fn arabic_search() -> Self {
         Self::new(ArabicAnalyzerConfig::arabic_search())
     }
@@ -217,22 +226,60 @@ impl ArabicAnalyzer {
     /// Creates an analyzer using the `lucene_compatible` preset: all
     /// normalization options, the 88-word normalized Lucene stop list, and
     /// the light stemmer.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+    ///
+    /// let analyzer = ArabicAnalyzer::lucene_compatible();
+    /// assert_eq!(analyzer.config(), &ArabicAnalyzerConfig::lucene_compatible());
+    /// assert_eq!(analyzer.config().stopwords.custom_stopword_count(), 88);
+    /// ```
     pub fn lucene_compatible() -> Self {
         Self::new(ArabicAnalyzerConfig::lucene_compatible())
     }
 
     /// Creates an analyzer using the `minimal` preset: tokenization only.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+    ///
+    /// let analyzer = ArabicAnalyzer::minimal();
+    /// assert_eq!(analyzer.config(), &ArabicAnalyzerConfig::minimal());
+    /// ```
     pub fn minimal() -> Self {
         Self::new(ArabicAnalyzerConfig::minimal())
     }
 
     /// Creates an optional builder initialized with the default
     /// `arabic_search` config.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let analyzer = ArabicAnalyzer::builder().without_stemmer().build();
+    /// assert_eq!(analyzer.config().stemmer, None);
+    /// ```
     pub fn builder() -> ArabicAnalyzerBuilder {
         ArabicAnalyzerBuilder::new()
     }
 
     /// Returns the configuration this analyzer was built from.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, StemmerKind};
+    ///
+    /// let analyzer = ArabicAnalyzer::default();
+    /// assert!(analyzer.config().normalize);
+    /// assert_eq!(analyzer.config().stemmer, Some(StemmerKind::Light));
+    /// ```
     pub fn config(&self) -> &ArabicAnalyzerConfig {
         &self.config
     }
@@ -241,6 +288,21 @@ impl ArabicAnalyzer {
     ///
     /// This is a convenience wrapper around the [`Tokenizer`] implementation;
     /// it borrows the analyzer mutably for the lifetime of the stream.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    /// use tantivy_tokenizer_api::TokenStream;
+    ///
+    /// let mut analyzer = ArabicAnalyzer::default();
+    /// let mut stream = analyzer.token_stream("والكتابُ في المكتبةِ");
+    /// let mut tokens = Vec::new();
+    /// while let Some(token) = stream.next() {
+    ///     tokens.push(token.text.clone());
+    /// }
+    /// assert_eq!(tokens, ["كتاب", "مكتب"]);
+    /// ```
     pub fn token_stream<'a>(&'a mut self, text: &'a str) -> BoxTokenStream<'a> {
         Tokenizer::token_stream(&mut self.pipeline, text)
     }
@@ -305,6 +367,15 @@ pub struct ArabicAnalyzerBuilder {
 
 impl ArabicAnalyzerBuilder {
     /// Creates a builder initialized with the default `arabic_search` config.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzerBuilder, ArabicAnalyzerConfig};
+    ///
+    /// let builder = ArabicAnalyzerBuilder::new();
+    /// assert_eq!(builder.config(), &ArabicAnalyzerConfig::arabic_search());
+    /// ```
     pub fn new() -> Self {
         Self::default()
     }
@@ -314,21 +385,57 @@ impl ArabicAnalyzerBuilder {
     /// The same conversion is available through the standard
     /// `From<ArabicAnalyzerConfig>` implementation (`let builder:
     /// ArabicAnalyzerBuilder = config.into();`).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzerBuilder, ArabicAnalyzerConfig};
+    ///
+    /// let builder = ArabicAnalyzerBuilder::from_config(ArabicAnalyzerConfig::minimal());
+    /// assert_eq!(builder.config(), &ArabicAnalyzerConfig::minimal());
+    /// ```
     pub fn from_config(config: ArabicAnalyzerConfig) -> Self {
         Self { config }
     }
 
     /// Returns the configuration currently accumulated by the builder.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let builder = ArabicAnalyzer::builder().strip_diacritics(false);
+    /// assert!(!builder.config().strip_diacritics);
+    /// ```
     pub fn config(&self) -> &ArabicAnalyzerConfig {
         &self.config
     }
 
     /// Consumes the builder and returns the accumulated configuration.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().normalize(false).into_config();
+    /// assert!(!config.normalize);
+    /// ```
     pub fn into_config(self) -> ArabicAnalyzerConfig {
         self.config
     }
 
     /// Consumes the builder and builds the [`ArabicAnalyzer`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let analyzer = ArabicAnalyzer::builder().normalize(false).build();
+    /// assert!(!analyzer.config().normalize);
+    /// ```
     pub fn build(self) -> ArabicAnalyzer {
         ArabicAnalyzer::new(self.config)
     }
@@ -337,42 +444,105 @@ impl ArabicAnalyzerBuilder {
     ///
     /// When set to `false`, NFC and all seven normalization options are
     /// skipped. Individual option setters below do not change this switch.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().normalize(false).into_config();
+    /// assert!(!config.normalize);
+    /// ```
     pub fn normalize(mut self, enabled: bool) -> Self {
         self.config.normalize = enabled;
         self
     }
 
     /// Enables or disables diacritics removal.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().strip_diacritics(false).into_config();
+    /// assert!(!config.strip_diacritics);
+    /// ```
     pub fn strip_diacritics(mut self, enabled: bool) -> Self {
         self.config.strip_diacritics = enabled;
         self
     }
 
     /// Enables or disables tatweel removal.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().strip_tatweel(false).into_config();
+    /// assert!(!config.strip_tatweel);
+    /// ```
     pub fn strip_tatweel(mut self, enabled: bool) -> Self {
         self.config.strip_tatweel = enabled;
         self
     }
 
     /// Enables or disables mapping of `آ`, `أ`, `إ`, and `ٱ` to `ا`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().normalize_alef(false).into_config();
+    /// assert!(!config.normalize_alef);
+    /// ```
     pub fn normalize_alef(mut self, enabled: bool) -> Self {
         self.config.normalize_alef = enabled;
         self
     }
 
     /// Enables or disables mapping of ta marbuta `ة` to `ه`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().normalize_ta_marbuta(false).into_config();
+    /// assert!(!config.normalize_ta_marbuta);
+    /// ```
     pub fn normalize_ta_marbuta(mut self, enabled: bool) -> Self {
         self.config.normalize_ta_marbuta = enabled;
         self
     }
 
     /// Enables or disables mapping of alef maksura `ى` to `ي`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().normalize_alef_maksura(false).into_config();
+    /// assert!(!config.normalize_alef_maksura);
+    /// ```
     pub fn normalize_alef_maksura(mut self, enabled: bool) -> Self {
         self.config.normalize_alef_maksura = enabled;
         self
     }
 
     /// Enables or disables ASCII Latin lowercasing.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().lowercase_latin(false).into_config();
+    /// assert!(!config.lowercase_latin);
+    /// ```
     pub fn lowercase_latin(mut self, enabled: bool) -> Self {
         self.config.lowercase_latin = enabled;
         self
@@ -380,6 +550,15 @@ impl ArabicAnalyzerBuilder {
 
     /// Enables or disables folding of Arabic-Indic and Extended
     /// Arabic-Indic digits to ASCII `0`–`9`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().normalize_digits(false).into_config();
+    /// assert!(!config.normalize_digits);
+    /// ```
     pub fn normalize_digits(mut self, enabled: bool) -> Self {
         self.config.normalize_digits = enabled;
         self
@@ -388,6 +567,17 @@ impl ArabicAnalyzerBuilder {
     /// Replaces the stop-word filter configuration.
     ///
     /// This can enable, disable, or customize the whole stop-word stage.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, StopWordFilter};
+    ///
+    /// let filter = StopWordFilter::empty().with_stopwords(["كتاب"]);
+    /// let config = ArabicAnalyzer::builder().with_stopword_filter(filter).into_config();
+    /// assert!(!config.stopwords.uses_default_stopwords());
+    /// assert_eq!(config.stopwords.custom_stopword_count(), 1);
+    /// ```
     pub fn with_stopword_filter(mut self, filter: StopWordFilter) -> Self {
         self.config.stopwords = filter;
         self
@@ -395,18 +585,45 @@ impl ArabicAnalyzerBuilder {
 
     /// Enables or disables the embedded 442-word default stop list while
     /// keeping the rest of the stop-word configuration.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().with_default_stopwords(false).into_config();
+    /// assert!(!config.stopwords.uses_default_stopwords());
+    /// ```
     pub fn with_default_stopwords(mut self, enabled: bool) -> Self {
         self.config.stopwords = self.config.stopwords.with_default_stopwords(enabled);
         self
     }
 
     /// Enables or disables the separate 432-word ISO stop list.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().with_iso_stopwords(true).into_config();
+    /// assert!(config.stopwords.uses_iso_stopwords());
+    /// ```
     pub fn with_iso_stopwords(mut self, enabled: bool) -> Self {
         self.config.stopwords = self.config.stopwords.with_iso_stopwords(enabled);
         self
     }
 
     /// Enables or disables the stop-word filter completely.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().with_stopwords_enabled(false).into_config();
+    /// assert!(!config.stopwords.is_enabled());
+    /// ```
     pub fn with_stopwords_enabled(mut self, enabled: bool) -> Self {
         self.config.stopwords = self.config.stopwords.with_enabled(enabled);
         self
@@ -414,6 +631,16 @@ impl ArabicAnalyzerBuilder {
 
     /// Replaces the configured stop lists with custom words, enabling the
     /// stop-word filter.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().with_stopwords(["في", "على"]).into_config();
+    /// assert_eq!(config.stopwords.custom_stopword_count(), 2);
+    /// assert!(!config.stopwords.uses_default_stopwords());
+    /// ```
     pub fn with_stopwords<I, S>(mut self, words: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -425,6 +652,16 @@ impl ArabicAnalyzerBuilder {
 
     /// Adds custom words to the configured stop lists, enabling the
     /// stop-word filter.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let config = ArabicAnalyzer::builder().add_stopwords(["كتاب"]).into_config();
+    /// assert_eq!(config.stopwords.custom_stopword_count(), 1);
+    /// assert!(config.stopwords.uses_default_stopwords());
+    /// ```
     pub fn add_stopwords<I, S>(mut self, words: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -435,12 +672,30 @@ impl ArabicAnalyzerBuilder {
     }
 
     /// Selects the stemming algorithm.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzer, StemmerKind};
+    ///
+    /// let config = ArabicAnalyzer::builder().with_stemmer(StemmerKind::Light).into_config();
+    /// assert_eq!(config.stemmer, Some(StemmerKind::Light));
+    /// ```
     pub fn with_stemmer(mut self, kind: StemmerKind) -> Self {
         self.config.stemmer = Some(kind);
         self
     }
 
     /// Disables stemming.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzer;
+    ///
+    /// let analyzer = ArabicAnalyzer::builder().without_stemmer().build();
+    /// assert_eq!(analyzer.config().stemmer, None);
+    /// ```
     pub fn without_stemmer(mut self) -> Self {
         self.config.stemmer = None;
         self

@@ -1,15 +1,16 @@
 [package]
 name = "tantivy-arabic-analyzer"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Arabic tokenizer, normalization, stop words, and light stemming for Tantivy."
+description = "Arabic tokenizer, normalization, stop words, light stemming, and optional Snowball stemming for Tantivy."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Ahmedalduais/tantivy-arabic-analyzer"
+documentation = "https://docs.rs/tantivy-arabic-analyzer"
 readme = "README.md"
 keywords = ["arabic", "tantivy", "tokenizer", "search", "nlp"]
 categories = ["text-processing", "internationalization"]
-exclude = ["agent.md", "cli"]
+exclude = ["agent.md", "cli", ".github", ".gitignore", "rust-toolchain.toml", "rustfmt.toml"]
 
 [workspace]
 members = ["cli"]

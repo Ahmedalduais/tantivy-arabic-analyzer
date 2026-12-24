@@ -57,6 +57,15 @@ use std::ops::Range;
 ///
 /// Only the first matching prefix is removed per pass. Bare `ب`, `ك`, and `ف`
 /// are intentionally absent, matching Lucene's `ArabicStemmer`.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::LIGHT_PREFIXES;
+///
+/// assert_eq!(LIGHT_PREFIXES.len(), 7);
+/// assert!(LIGHT_PREFIXES.contains(&"وال"));
+/// ```
 pub const LIGHT_PREFIXES: [&str; 7] = ["ال", "وال", "بال", "كال", "فال", "لل", "و"];
 
 /// Suffixes removed by the light stemmer, in Lucene's matching order:
@@ -64,6 +73,15 @@ pub const LIGHT_PREFIXES: [&str; 7] = ["ال", "وال", "بال", "كال", "ف
 ///
 /// Every matching suffix is removed in a single scan of the table, so a word
 /// can lose more than one suffix in the same pass.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::LIGHT_SUFFIXES;
+///
+/// assert_eq!(LIGHT_SUFFIXES.len(), 10);
+/// assert!(LIGHT_SUFFIXES.contains(&"ات"));
+/// ```
 pub const LIGHT_SUFFIXES: [&str; 10] = ["ها", "ان", "ات", "ون", "ين", "يه", "ية", "ه", "ة", "ي"];
 
 /// Returns the minimum word length (in `char`s) required to remove `prefix`.

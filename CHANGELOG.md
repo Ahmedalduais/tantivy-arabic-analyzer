@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 
+- Documentation and packaging (S13): a complete `README.md` covering the
+  problem, the analyzer pipeline, installation and a copy-paste quick start,
+  usage, configuration and presets, Tantivy search integration, tokenizer and
+  normalization contracts, comparison with Lucene, performance and memory
+  results, quality evaluation, data sources and licenses, and
+  acknowledgements. Rustdoc examples were added for every public item,
+  including configuration fields, and `#![deny(missing_docs)]` now guards the
+  public API. `Cargo.toml` carries the final 0.1.0 description, `documentation`
+  link, keywords, categories, and package excludes.
 - `ArabicAnalyzer`, `ArabicAnalyzerBuilder`, and `ArabicAnalyzerConfig`: an
   assembled analyzer that chains `ArabicTokenizer → NormalizationFilter →
   StopWordFilter → StemmerFilter`. `ArabicAnalyzerConfig` is the primary
@@ -186,6 +197,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Release metadata (S13): bumped the crate and test CLI to version `0.1.0`
+  and excluded repository-only files (`.github`, `.gitignore`,
+  `rust-toolchain.toml`, `rustfmt.toml`) from the published package. No
+  runtime behavior changed.
 - Performance (S12): behavior-preserving fast paths in `NormalizationFilter`
   (`src/normalize.rs`: `may_change` returns tokens unchanged when they are
   non-empty, NFC, and no enabled option can alter them) and `StopWordFilter`

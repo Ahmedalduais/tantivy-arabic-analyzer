@@ -55,6 +55,15 @@ use crate::normalize::{NormalizationFilter, normalize_into};
 /// The 88 normalized Arabic stop words from
 /// `data/stopwords/lucene-ar-normalized.txt`, used by the
 /// `lucene_compatible` analyzer preset.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::LUCENE_AR_STOPWORDS;
+///
+/// assert_eq!(LUCENE_AR_STOPWORDS.len(), 88);
+/// assert!(LUCENE_AR_STOPWORDS.contains(&"في"));
+/// ```
 pub const LUCENE_AR_STOPWORDS: [&str; 88] = [
     "من",
     "ومن",
@@ -150,6 +159,15 @@ pub const LUCENE_AR_STOPWORDS: [&str; 88] = [
 /// `data/stopwords/default-ar.txt`: the deduplicated union of 88 normalized
 /// Lucene entries, 49 curated additions, and 432 normalized ISO entries
 /// (305 of which were ISO-only additions).
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::AR_STOPWORDS;
+///
+/// assert_eq!(AR_STOPWORDS.len(), 442);
+/// assert!(AR_STOPWORDS.contains(&"في"));
+/// ```
 pub const AR_STOPWORDS: [&str; 442] = [
     "من",
     "ومن",
@@ -600,6 +618,15 @@ pub const AR_STOPWORDS: [&str; 442] = [
 /// [`AR_STOPWORDS`]; this separate list backs
 /// [`StopWordFilter::with_iso_stopwords`] for ISO-only or custom
 /// configurations.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::ISO_AR_STOPWORDS;
+///
+/// assert_eq!(ISO_AR_STOPWORDS.len(), 432);
+/// assert!(ISO_AR_STOPWORDS.contains(&"اض"));
+/// ```
 pub const ISO_AR_STOPWORDS: [&str; 432] = [
     "اض",
     "امين",
@@ -1109,12 +1136,33 @@ impl Default for StopWordFilter {
 impl StopWordFilter {
     /// Creates a filter that is enabled and uses the embedded [`AR_STOPWORDS`]
     /// list. This is the same as [`StopWordFilter::default`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::new();
+    /// assert!(filter.is_enabled());
+    /// assert!(filter.uses_default_stopwords());
+    /// ```
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates an enabled filter with no stop words at all. Nothing is removed
     /// until custom words or the default or ISO lists are turned on.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::empty();
+    /// assert!(!filter.uses_default_stopwords());
+    /// assert!(!filter.uses_iso_stopwords());
+    /// assert_eq!(filter.custom_stopword_count(), 0);
+    /// ```
     pub fn empty() -> Self {
         Self {
             enabled: true,
@@ -1126,6 +1174,15 @@ impl StopWordFilter {
 
     /// Enables or disables the filter completely. A disabled filter passes
     /// every token through, including words that would otherwise match.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::default().with_enabled(false);
+    /// assert!(!filter.is_enabled());
+    /// ```
     pub fn with_enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
@@ -1134,6 +1191,15 @@ impl StopWordFilter {
     /// Enables or disables the embedded 442-word [`AR_STOPWORDS`] list while
     /// keeping custom words and the ISO-list setting. The list is enabled by
     /// default.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::default().with_default_stopwords(false);
+    /// assert!(!filter.uses_default_stopwords());
+    /// ```
     pub fn with_default_stopwords(mut self, enabled: bool) -> Self {
         self.default_stopwords = enabled;
         self
@@ -1144,6 +1210,15 @@ impl StopWordFilter {
     /// words are already part of [`AR_STOPWORDS`], so this setting matters
     /// when the default list is turned off or replaced. The ISO flag is
     /// disabled by default.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::empty().with_iso_stopwords(true);
+    /// assert!(filter.uses_iso_stopwords());
+    /// ```
     pub fn with_iso_stopwords(mut self, enabled: bool) -> Self {
         self.iso_stopwords = enabled;
         self
@@ -1154,6 +1229,16 @@ impl StopWordFilter {
     ///
     /// Each word is canonicalized with the lookup normalization; empty
     /// canonical words are ignored.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::default().with_stopwords(["كتاب", "قلم"]);
+    /// assert_eq!(filter.custom_stopword_count(), 2);
+    /// assert!(!filter.uses_default_stopwords());
+    /// ```
     pub fn with_stopwords<I, S>(mut self, words: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -1178,6 +1263,16 @@ impl StopWordFilter {
     ///
     /// Each word is canonicalized with the lookup normalization; empty
     /// canonical words are ignored.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::default().add_stopwords(["كتاب"]);
+    /// assert_eq!(filter.custom_stopword_count(), 1);
+    /// assert!(filter.uses_default_stopwords());
+    /// ```
     pub fn add_stopwords<I, S>(mut self, words: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -1195,21 +1290,54 @@ impl StopWordFilter {
     }
 
     /// Returns `true` when the filter is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// assert!(StopWordFilter::default().is_enabled());
+    /// ```
     pub fn is_enabled(&self) -> bool {
         self.enabled
     }
 
     /// Returns `true` when the embedded default stop-word list is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// assert!(StopWordFilter::default().uses_default_stopwords());
+    /// ```
     pub fn uses_default_stopwords(&self) -> bool {
         self.default_stopwords
     }
 
     /// Returns `true` when the separate ISO stop-word list is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// assert!(!StopWordFilter::default().uses_iso_stopwords());
+    /// ```
     pub fn uses_iso_stopwords(&self) -> bool {
         self.iso_stopwords
     }
 
     /// Returns the number of distinct custom stop words currently stored.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::StopWordFilter;
+    ///
+    /// let filter = StopWordFilter::default().add_stopwords(["كتاب", "قلم"]);
+    /// assert_eq!(filter.custom_stopword_count(), 2);
+    /// ```
     pub fn custom_stopword_count(&self) -> usize {
         self.custom.len()
     }
@@ -1294,6 +1422,19 @@ impl TokenFilter for StopWordFilter {
 }
 
 /// [`Tokenizer`] produced by applying [`StopWordFilter`] to another tokenizer.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicTokenizer, StopWordFilter};
+/// use tantivy_tokenizer_api::{TokenFilter, TokenStream, Tokenizer};
+///
+/// let mut tokenizer = StopWordFilter::default().transform(ArabicTokenizer::new());
+/// let mut stream = tokenizer.token_stream("الكتاب في");
+/// assert!(stream.advance());
+/// assert_eq!(stream.token().text, "الكتاب");
+/// assert!(!stream.advance());
+/// ```
 #[derive(Clone, Debug)]
 pub struct StopWordTokenizer<T> {
     tokenizer: T,
@@ -1313,6 +1454,19 @@ impl<T: Tokenizer> Tokenizer for StopWordTokenizer<T> {
 }
 
 /// [`TokenStream`] produced by [`StopWordTokenizer`].
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicTokenizer, StopWordFilter};
+/// use tantivy_tokenizer_api::{TokenFilter, TokenStream, Tokenizer};
+///
+/// let mut tokenizer = StopWordFilter::default().transform(ArabicTokenizer::new());
+/// let mut stream = tokenizer.token_stream("الكتاب في");
+/// assert!(stream.advance());
+/// assert_eq!(stream.token().text, "الكتاب");
+/// assert!(!stream.advance());
+/// ```
 pub struct StopWordTokenStream<'a, T> {
     tail: T,
     filter: &'a StopWordFilter,

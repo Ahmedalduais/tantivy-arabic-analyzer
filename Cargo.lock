@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "tantivy-arabic-analyzer"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "criterion",
  "proptest",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "tantivy-arabic-cli"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "tantivy-arabic-analyzer",
  "tantivy-tokenizer-api 0.7.0",
