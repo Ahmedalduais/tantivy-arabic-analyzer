@@ -10,10 +10,11 @@ documentation = "https://docs.rs/tantivy-arabic-analyzer"
 readme = "README.md"
 keywords = ["arabic", "tantivy", "tokenizer", "search", "nlp"]
 categories = ["text-processing", "internationalization"]
-exclude = ["agent.md", "cli", ".github", ".gitignore", "rust-toolchain.toml", "rustfmt.toml"]
+exclude = ["agent.md", "cli", "fuzz", ".github", ".gitignore", "rust-toolchain.toml", "rustfmt.toml"]
 
 [workspace]
 members = ["cli"]
+exclude = ["fuzz"]
 resolver = "3"
 
 [features]

@@ -5,8 +5,8 @@
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** v0.1.0 documentation and packaging are complete (S13, 2026-12-24).
-> `ArabicAnalyzer` (config, presets, optional builder, and Tantivy
+> **Status:** v0.1.0 is release-ready (S14, 2026-12-24). `ArabicAnalyzer`
+> (config, presets, optional builder, and Tantivy
 > registration), `ArabicTokenizer`, `NormalizationFilter`, `StopWordFilter`, and
 > `StemmerFilter` (light stemming by default, plus optional Snowball stemming
 > behind the `snowball` feature) are implemented and documented with runnable
@@ -21,9 +21,12 @@ tokenizer, normalization, stop words, and stemming.
 > performance chart are in [`benches/`](benches/README.md) (the default analyzer
 > sustains 1.19M words/sec on unvocalized and 782k words/sec on vocalized
 > 10,000-word batches; target ≥ 200k; analysis allocation requests −83%).
-> `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, `cargo test --doc`, and
-> `cargo package` pass. The crate has not been published to crates.io yet;
-> final CI hardening and the v0.1.0 release follow in S14/S15.
+> Strict CI on stable and MSRV 1.88.0 (fmt, clippy, default/no-default/
+> all-features tests, `--features snowball` build, docs with `-D warnings`,
+> data package validation), nightly-only `cargo-fuzz` targets in
+> [`fuzz/`](fuzz/README.md), the `v0.1.0` tag, and a passing
+> `cargo publish --dry-run` complete the release preparation. The crate is not
+> yet published to crates.io; publication and community feedback follow in S15.
 
 ## The problem
 
@@ -817,12 +820,38 @@ cargo run --example snowball_demo --features snowball
 
 ## Roadmap
 
+- **Done (S14, 2026-12-24):** strict CI (fmt, clippy, default/no-default/
+  all-features tests, snowball build, docs with `-D warnings`, data package
+  validation) on stable and MSRV 1.88.0; nightly-only `cargo-fuzz` workflow;
+  `v0.1.0` tag and `cargo publish --dry-run`.
 - **Done (S13, 2026-12-24):** final README, rustdoc with runnable examples for
   every public item, CHANGELOG entry for 0.1.0, final `Cargo.toml` metadata,
   and a verified `cargo package` build with reviewed contents.
-- **Next (S14):** strict CI (all features, docs with `-D warnings`, nightly
-  fuzz), `v0.1.0` tag, and `cargo publish --dry-run`.
-- **Then (S15):** owner-approved crates.io publication and community feedback.
+- **Next (S15):** owner-approved crates.io publication and community feedback.
+
+## CI and fuzzing
+
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to
+  `main` and every pull request. On `stable` and `1.88.0` (MSRV) it checks
+  `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings` with
+  default and all features, builds `--no-default-features` and
+  `--features snowball`, runs `cargo test --workspace` with default,
+  no-default, and all features, and builds the docs with
+  `RUSTDOCFLAGS="-D warnings"` (default and all features). A separate job runs
+  `python -X utf8 data/tools/validate_data.py`.
+- [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml) runs
+  [`cargo-fuzz`](fuzz/README.md) **nightly only** (scheduled at 02:17 UTC plus
+  manual `workflow_dispatch`), never on per-push CI. It fuzzes two targets for
+  120 seconds each: `analyze` (full analyzer across presets and custom
+  configurations) and `normalize` (tokenizer + normalization stage). Crash
+  artifacts are uploaded when a target fails. See [`fuzz/README.md`](fuzz/README.md)
+  for local commands.
+- Test coverage (optional S14 report, measured locally with
+  `cargo llvm-cov --workspace --all-features --summary-only`): **96.70% of
+  lines** (1288/1332), 97.08% of functions, and 96.44% of regions across the
+  workspace; the library `src/` alone is at **97.87% of lines**
+  (1196/1222, with `src/stopwords.rs`, `src/stemmer/light.rs`, and
+  `src/config.rs` at 100% lines).
 
 ## Repository layout
 
@@ -849,6 +878,10 @@ cargo run --example snowball_demo --features snowball
   the white-background chart generator and SVG (`render_chart.py`,
   `charts/throughput.svg`), and the performance report
   ([`benches/README.md`](benches/README.md)).
+- `fuzz/` — nightly-only `cargo-fuzz` targets (`analyze`, `normalize`) with
+  their invariants and local instructions ([`fuzz/README.md`](fuzz/README.md)).
+- `.github/workflows/` — `ci.yml` (per-push and pull-request CI on stable and
+  MSRV) and `fuzz.yml` (scheduled nightly fuzzing).
 - `data/` — verified Arabic data package: stop-word lists, normalization and
   tokenizer tables, golden test vectors, evaluation corpus and results report
   (`data/eval/report.md`), SQLite mirror, licenses, and build/validation

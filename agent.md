@@ -305,7 +305,7 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 | S11 | تقييم الجودة على مدونة | Recall@5 قبل/بعد | 🟩 | 2026-12-23 | 2026-12-23 | `tests/evaluation.rs` (4 اختبارات: Recall@5 لمحللنا 1.0000 مقابل 0.0000 للافتراضي + q24/q25 + سلامة البيانات) + `data/eval/report.md` (جدول لكل استعلام + شرح الفشل + الفرق عن الحد التقديري) + 140 اختبارًا افتراضيًا / 154 مع feature + CI أخضر |
 | S12 | القياسات والأداء | أرقام سرعة موثقة | 🟩 | 2026-12-23 | 2026-12-24 | Criterion (مراجعة 2026-12-24): تحليل 10k غير مشكول **1,189,887 كلمة/ث** (+31.8%، 5/5 جولات) ومشكول **781,568** (+38.8%) فوق هدف 200k + فهرس 4k في الذاكرة 53.59→44.98 ms (−16.1%، 7/7) + بصمة ذاكرة: طلبات تخصيص التحليل 3,156→528 (−83.3%) والفهرس 86,183→47,385 (−45.0%) + استعلامات رئيسية 1,000/4k وتشخيصية 100/40 **غير حاسمة** (مديات متداخلة) + أعمدة مدى أدنى–أقصى على الرسم الأبيض + 142 اختبارًا افتراضيًا / 156 مع feature + CI أخضر |
 | S13 | التوثيق والتغليف | README + rustdoc + CHANGELOG | 🟩 | 2026-12-24 | 2026-12-24 | README كامل (المشكلة/الفكرة/التثبيت/بدء سريع مُختبَر/الخيارات/المصادر والتراخيص) + أمثلة rustdoc لكل عنصر pub (101/104 doctests) + CHANGELOG 0.1.0 + `Cargo.toml` نهائي + حزمة 78 ملفًا 1.0 MiB تبني بـ `cargo package` + 227 اختبارًا افتراضيًا / 242 مع feature + CI أخضر: [51469071257](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51469071257) |
-| S14 | CI الصارم والإصدار 0.1.0 | وسم v0.1.0 وpublish dry-run | ⬜ | — | — | tag v0.1.0 |
+| S14 | CI الصارم والإصدار 0.1.0 | وسم v0.1.0 وpublish dry-run | 🟨 | 2026-12-24 | — | قيد العمل: CI صارم + fuzz ليلي + وسم v0.1.0 + publish dry-run |
 | S15 | الإطلاق والتغذية الراجعة | نشر + جمع الملاحظات | ⬜ | — | — | FEEDBACK.md |
 
 > **حزمة البيانات:** جاهزة ومتحقَّق منها في `data/` (ليست سبرنتًا، ولا تغيّر حالة أي سبرنت أعلاه).
@@ -763,18 +763,19 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 
 **عرض السبرنت:** README + صفحة docs.
 **أسئلة التغذية الراجعة:** هل الرسالة واضحة لغير الخبير؟ هل هناك سؤال سيسأله مستخدم جديد؟
+**رد المالك (2026-12-24):** «نعم / نعم / ابداء السبرنت s14» — الرسالة واضحة لغير الخبير، ولا سؤال إضافي معلّق من مستخدم جديد، وأمر المالك ببدء S14.
 
 > **ملاحظة تنفيذ S13 (2026-12-24):** أُنجزت المهام وبوابة القبول محليًا ثم دُمجت ونجح CI. **`README.md`:** أُضيفت أقسام «The problem» و«How it works» (مخطط السلسلة + جدول مقارنة مع محلل Tantivy الافتراضي) و«Installation» (MSRV 1.88، `cargo add tantivy tantivy-arabic-analyzer`، اعتمادية `Cargo.toml`، ميزة `snowball`، وبدائل git/path حتى النشر على crates.io) و«Quick start» (برنامج كامل يُنسخ إلى `src/main.rs` ويفهرس «والكتابُ في المكتبةِ» ثم يبحث «مكتبه» بـ `QueryParser` ويطبع `Found 1 hit(s) for "مكتبه"`)، مع الإبقاء على أقسام الأداء والاستخدام والخيارات وpresets والبحث وتقييم الجودة والمقطّع والمقارنة مع Lucene وسياسة الترميز وكلمات الوقف والتجذيع الخفيف وSnowball، وتحديث «Roadmap» و«Repository layout» و«Data sources and licenses» (جدول المصادر: Lucene BSD، stopwords-iso MIT، متجهات اختبار Lucene Apache-2.0، المضافة الأصلية MIT OR Apache-2.0، Snowball BSD-3-Clause؛ واستبعاد GPLv3+ صراحةً) و«Acknowledgements» (Lucene Apache-2.0 وغيرها) و«License». تحقّق آلي من 25 عنوانًا و27 رابطًا محليًا/مرساة (أُصلح خطأ إملائي في مرساة `#comparison-with-lucenes-arabicnormalizer`) ومن توازن 52 سياج كود. **اختبار مثال README:** استُخرجت كتلة `rust` من قسم Quick start حرفيًا إلى كرت مؤقت `s13_quickstart` باعتمادية مسار على المستودع، وشُغّل فعليًا فطبع `Found 1 hit(s) for "مكتبه"` بالرمز 0. **rustdoc:** أُضيفت أمثلة تشغيل لكل عنصر عام (بما فيها الحقول العشرة العامة لـ `ArabicAnalyzerConfig` ونوعا `StemmerKind` وطرق `ArabicAnalyzer`/`ArabicAnalyzerBuilder`/`NormalizationFilter`/`StopWordFilter`/`StemmerFilter` والعناصر المُصدَّرة وأنواع المقطّعات والتدفقات)، مع `#![deny(missing_docs)]` في `src/lib.rs`؛ `cargo test --doc` ← **101** اختبارًا افتراضيًا و`--all-features` ← **104**، و`RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` نظيف افتراضيًا ومع كل الميزات وعلى MSRV 1.88.0. **`CHANGELOG.md`:** قسم `[0.1.0] - 2026-12-24` وفق Keep a Changelog (مع إبقاء `[Unreleased]` فارغًا وسجل `[0.0.1] - 2026-12-22`). **`Cargo.toml`:** الإصدار 0.1.0 (وكذلك `cli/Cargo.toml` و`Cargo.lock`)، وصف يذكر Snowball الاختياري، `documentation = "https://docs.rs/tantivy-arabic-analyzer"`، الكلمات الخمس والفئتان الحاليتان، و`exclude` لملفات المستودع فقط (`.github`، `.gitignore`، `rust-toolchain.toml`، `rustfmt.toml` إضافة إلى `agent.md` و`cli`). **الحزمة:** `cargo package --allow-dirty --no-verify` ← **78 ملفًا، 1.0 MiB (249.5 KiB مضغوطًا)**، ثم `cargo package --allow-dirty` بناها وتحقق منها (`Finished dev profile`)؛ المراجعة أكدت ضم `README.md` و`CHANGELOG.md` و`LICENSE-*` و`src/` و`examples/` و`tests/` و`benches/` و`data/` كاملةً، واستبعاد `agent.md` و`cli/` و`.github/` و`.gitignore` و`rust-toolchain.toml` و`rustfmt.toml`. **البوابات:** `cargo fmt --all -- --check` نظيف؛ `cargo clippy --workspace --all-targets -- -D warnings` نظيف افتراضيًا ومع `--all-features` وعلى 1.88.0؛ `cargo test --workspace` ← **227 اختبارًا** (126 وحدة/تكامل + 101 doctest) و`--all-features` ← **242** (138 + 104) وعلى 1.88.0 مع كل الميزات ← **242**؛ `python -X utf8 data/tools/validate_data.py` ← `DATA PACKAGE VALID` ولا تغييرات تحت `data/`. **الفرع والدمج وCI:** الفرع `sprint/S13-docs-packaging` عند الـ commit `e436a3d` موسوم `sprint-13`، ودُمج في `main` بالـ commit `10f3dea`، وأُعيد `cargo package` على الشجرة النظيفة بعد الـ commit فنجح (78 ملفًا). CI التشغيل [51469071257](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/runs/51469071257) أخضر بالكامل: `Test (stable)` ✓، `Test (1.88.0)` ✓، `Validate data package` ✓.
 
 ---
 
 ### S14 — CI الصارم والإصدار v0.1.0
-- **الحالة:** ⬜ | **المدة:** 1 يوم | **ابدأ:** — | **انتهى:** —
+- **الحالة:** 🟨 | **المدة:** 1 يوم | **ابدأ:** 2026-12-24 | **انتهى:** —
 - **هدف السبرنت:** إغلاق المرحلة بإصدار موثوق قابل للنشر.
 - **المخرَج:** CI صارم + وسم `v0.1.0` + `cargo publish --dry-run`.
 
 **المهام:**
-- [ ] ⬜ توسيع CI: `cargo test --all-features`، `cargo test --no-default-features` إن انطبق، `cargo build --features snowball`، `cargo doc` مع `-D warnings`، و`python -X utf8 data/tools/validate_data.py`.
+- [ ] 🟨 توسيع CI: `cargo test --all-features`، `cargo test --no-default-features` إن انطبق، `cargo build --features snowball`، `cargo doc` مع `-D warnings`، و`python -X utf8 data/tools/validate_data.py`.
 - [ ] ⬜ (قرار المالك من S9) إضافة fuzz **ليلي فقط**: workflow مجدول (nightly) يشغّل `cargo-fuzz` على مسارات التحليل/التطبيع، دون تضمينه في CI لكل push.
 - [ ] ⬜ التأكد من أن CI يعمل على stable وMSRV (واختياريًا beta).
 - [ ] ⬜ تحديث لوحة التقدم بكل السبرنتات السابقة.
@@ -868,7 +869,8 @@ index.tokenizers().register("arabic", analyzer); // سطر واحد
 | S11 | 2026-12-23 | «جيده للوقت الحالي انتقل الى 12 ولا تنسى بعد قياس الاداء قم بعملارسم البياني الابيض والخطء المنحني الذي يعمله اغلب مطوري البرمجيات في صفحات الجيت هوب» — الأرقام مقبولة حاليًا، والانتقال إلى S12 مع طلب رسم بياني أبيض بخط منحنٍ (SVG) يُعرض في صفحة GitHub/README بعد قياس الأداء. | مغلق — بُدئ S12 بتاريخ 2026-12-23 |
 | S12 | 2026-12-23 | — | بانتظار ملاحظات المالك (سؤالان: هل تريد هدف أداء أكثر صرامة؟ هل تهمّك البصمة الذاكرية (memory footprint)؟) |
 | S12 | 2026-12-23 / 2026-12-24 | «اكتمال القياس ⚠️ ينقص قياس الذاكرة (memory footprint) / عرض النتائج غير الحاسمة ⚠️ يُفضّل فصلها أو تكبير العينة / الرسم البياني ⚠️ يُفضّل إضافة تشتت (error bars) / هل تتفق معي اولا» — وافق المساعد على خطة المراجعة، ثم قال المالك: «نعم ابداء التنفيذ». نُفِّذت مراجعة S12 كاملة: `memory_bench` + 5/7 جولات متبادلة + فصل استعلام رئيسي (1,000 على 4,000) عن تشخيصي (100 على 40) + أعمدة مدى أدنى–أقصى على الرسم الأبيض + تحديث JSON (v2) و`benches/README.md` و`README.md` و`CHANGELOG.md`، وإعادة البوابات. | مغلق — عُرضت نتائج المراجعة؛ S13 بانتظار موافقة المالك |
-| S13 | 2026-12-24 | — | بانتظار ملاحظات المالك (سؤالان: هل الرسالة واضحة لغير الخبير؟ هل هناك سؤال سيسأله مستخدم جديد؟) |
+| S13 | 2026-12-24 | «نعم / نعم / ابداء السبرنت s14» — ردًا على سؤالَي التغذية الراجعة: الرسالة واضحة لغير الخبير، ولا سؤال إضافي معلّق من مستخدم جديد؛ وأمر المالك ببدء S14. | مغلق — بُدئ S14 بتاريخ 2026-12-24 |
+| S14 | 2026-12-24 | — | 🟨 قيد العمل (CI صارم + fuzz ليلي + وسم v0.1.0 + publish dry-run) |
 
 ---
 
