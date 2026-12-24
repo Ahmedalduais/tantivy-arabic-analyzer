@@ -1,26 +1,157 @@
 # tantivy-arabic-analyzer
 
+[![CI](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/workflows/ci.yml)
+
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** early development (v0.0.1). `ArabicAnalyzer` (config, presets,
-> optional builder, and Tantivy registration), `ArabicTokenizer`,
-> `NormalizationFilter`, `StopWordFilter`, and `StemmerFilter` (light stemming
-> by default, plus optional Snowball stemming behind the `snowball` feature)
-> are implemented. Real Tantivy 0.27 indexing and `QueryParser` search are
-> covered by `tests/tantivy_integration.rs` and `examples/search.rs`.
-> Edge-case hardening, the Unicode encoding policy, and `proptest` properties
-> are covered by `tests/edge_cases.rs`. The configuration guide (presets, option
-> effects, scenario examples, and the 8-combination stage matrix) is covered by
-> the Configuration section below, the `ArabicAnalyzerConfig` doctest, and
-> `tests/configuration.rs`. Quality evaluation is covered by
-> `tests/evaluation.rs` and the results report in `data/eval/report.md`
+> **Status:** v0.1.0 documentation and packaging are complete (S13, 2026-12-24).
+> `ArabicAnalyzer` (config, presets, optional builder, and Tantivy
+> registration), `ArabicTokenizer`, `NormalizationFilter`, `StopWordFilter`, and
+> `StemmerFilter` (light stemming by default, plus optional Snowball stemming
+> behind the `snowball` feature) are implemented and documented with runnable
+> examples on every public item. Real Tantivy 0.27 indexing and `QueryParser`
+> search are covered by `tests/tantivy_integration.rs` and `examples/search.rs`;
+> edge-case hardening, the Unicode encoding policy, and `proptest` properties by
+> `tests/edge_cases.rs`; configuration by the Configuration section below,
+> `tests/configuration.rs`, and the `ArabicAnalyzerConfig` doctest; and quality
+> evaluation by `tests/evaluation.rs` and `data/eval/report.md`
 > (`arabic_search` Recall@5 = 1.0000 vs 0.0000 for Tantivy's default analyzer).
 > Benchmarks, the optimization pass, a memory-footprint probe, and the
 > performance chart are in [`benches/`](benches/README.md) (the default analyzer
 > sustains 1.19M words/sec on unvocalized and 782k words/sec on vocalized
 > 10,000-word batches; target ≥ 200k; analysis allocation requests −83%).
-> Release packaging remains. The crate has not been published to crates.io.
+> `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, `cargo test --doc`, and
+> `cargo package` pass. The crate has not been published to crates.io yet;
+> final CI hardening and the v0.1.0 release follow in S14/S15.
+
+## The problem
+
+Tantivy ships no Arabic analyzer: its default tokenizer is language-agnostic
+and keeps diacritics, hamza forms, ta marbuta, alef maksura, attached prefixes,
+and stop words as raw token text. In practice a user who types «مكتبه» does not
+find «المكتبة», «احمد» does not find «أحمد», «كتاب» does not find «والكتابُ»,
+and vocalized text such as «كِتَاب» does not match plain «كتاب». Building a
+correct Arabic chain means getting tokenization, Unicode normalization,
+stop-word matching order, and stemming to agree on both indexing and query
+paths.
+
+## How it works
+
+```text
+raw Arabic text
+      │
+      ▼
+ArabicTokenizer ──► NormalizationFilter ──► StopWordFilter ──► StemmerFilter
+keeps diacritics    NFC, diacritics/tatweel  442 default words   light (default) or
+inside tokens       alef/ة/ى opt-in, digits  (or custom/ISO)     Snowball (feature)
+      │
+      ▼
+final tokens (the exact same chain is used for indexing and queries)
+```
+
+| Situation | Tantivy `default` | `tantivy-arabic-analyzer` (`arabic_search`) |
+|---|---|---|
+| Query `مكتبه` against document `المكتبة` | no match | match (`مكتب`) |
+| Query `احمد` against document `أحمد` | no match | match (`احمد`) |
+| Query `كتاب` against document `والكتابُ` | no match | match (`كتاب`) |
+| `والكتابُ في المكتبةِ` analyzed | no Arabic normalization, stop words, or stemming | `كتاب`, `مكتب` |
+
+The same chain is registered once under a tokenizer name (`"arabic"`) and used
+by Tantivy's `IndexWriter` and `QueryParser`. See
+[Usage](#usage) and [Searching with Tantivy](#searching-with-tantivy) for the
+full API. On the bundled 25-query evaluation set, `arabic_search` reaches
+Recall@5 = 1.0000 (23/23 positive queries) while Tantivy's default analyzer
+scores 0.0000.
+
+## Installation
+
+The crate requires Rust 1.88 or newer (edition 2024). Add it together with
+Tantivy using Cargo:
+
+```bash
+cargo add tantivy tantivy-arabic-analyzer
+```
+
+Or edit `Cargo.toml` directly:
+
+```toml
+[dependencies]
+tantivy = "0.27"
+tantivy-arabic-analyzer = "0.1"
+```
+
+To enable the optional, off-by-default Snowball stemmer as well:
+
+```toml
+[dependencies]
+tantivy-arabic-analyzer = { version = "0.1", features = ["snowball"] }
+```
+
+> Until v0.1.0 is published on crates.io, depend on the repository instead:
+>
+> ```toml
+> tantivy-arabic-analyzer = { git = "https://github.com/Ahmedalduais/tantivy-arabic-analyzer" }
+> ```
+>
+> or use `tantivy-arabic-analyzer = { path = "../tantivy-arabic-analyzer" }` for
+> a local checkout.
+
+## Quick start
+
+Create a binary crate (`cargo new arabic-demo && cd arabic-demo`), add the
+dependencies shown in [Installation](#installation), and paste this complete
+program into `src/main.rs`. It indexes one Arabic sentence and searches for
+`مكتبه`, which matches `المكتبة` through normalization and stemming:
+
+```rust
+use tantivy::collector::TopDocs;
+use tantivy::query::QueryParser;
+use tantivy::schema::{IndexRecordOption, Schema, TantivyDocument, TextFieldIndexing, TextOptions};
+use tantivy::Index;
+use tantivy_arabic_analyzer::{ArabicAnalyzer, ArabicAnalyzerConfig};
+
+fn main() -> tantivy::Result<()> {
+    // 1. Define a text field that uses the Arabic analyzer ("arabic").
+    let mut schema_builder = Schema::builder();
+    let body = schema_builder.add_text_field(
+        "body",
+        TextOptions::default().set_indexing_options(
+            TextFieldIndexing::default()
+                .set_tokenizer("arabic")
+                .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+        ),
+    );
+    let index = Index::create_in_ram(schema_builder.build());
+
+    // 2. Register the analyzer BEFORE creating a QueryParser.
+    index.tokenizers().register(
+        "arabic",
+        ArabicAnalyzer::new(ArabicAnalyzerConfig::default()),
+    );
+
+    // 3. Index a document.
+    let mut writer = index.writer::<TantivyDocument>(50_000_000)?;
+    let mut doc = TantivyDocument::new();
+    doc.add_text(body, "والكتابُ في المكتبةِ");
+    writer.add_document(doc)?;
+    writer.commit()?;
+
+    // 4. Search: "مكتبه" finds "المكتبة" thanks to normalization + stemming.
+    let reader = index.reader()?;
+    let searcher = reader.searcher();
+    let parser = QueryParser::for_index(&index, vec![body]);
+    let query = parser.parse_query("مكتبه")?;
+    let hits = searcher.search(&query, &TopDocs::with_limit(10).order_by_score())?;
+    assert_eq!(hits.len(), 1);
+    println!("Found {} hit(s) for \"مكتبه\"", hits.len());
+    Ok(())
+}
+```
+
+Running it prints `Found 1 hit(s) for "مكتبه"`. More examples are in
+[`examples/`](examples/) (`cargo run --example basic`, `--example search`, and
+others) and in the sections below.
 
 ## Performance
 
@@ -195,7 +326,7 @@ keeps those two mappings off; see [Tokenizer](#tokenizer).
 
 `lowercase_latin` and `normalize_digits` are documented project extensions:
 Lucene's `ArabicNormalizer` leaves Latin case and Arabic-Indic digits
-unchanged (see [Comparison with Lucene's `ArabicNormalizer`](#comparison-with-lucenes-arabinnormalizer)).
+unchanged (see [Comparison with Lucene's `ArabicNormalizer`](#comparison-with-lucenes-arabicnormalizer)).
 The stop-word stage is configured through the `stopwords` field
 (`StopWordFilter`), and stemming through `stemmer` (`None` disables stemming).
 
@@ -684,14 +815,19 @@ cargo run --example stemming_demo
 cargo run --example snowball_demo --features snowball
 ```
 
-## Planned scope (v0.1.0)
+## Roadmap
 
-- Final documentation, release packaging, and CI hardening for 0.1.0.
+- **Done (S13, 2026-12-24):** final README, rustdoc with runnable examples for
+  every public item, CHANGELOG entry for 0.1.0, final `Cargo.toml` metadata,
+  and a verified `cargo package` build with reviewed contents.
+- **Next (S14):** strict CI (all features, docs with `-D warnings`, nightly
+  fuzz), `v0.1.0` tag, and `cargo publish --dry-run`.
+- **Then (S15):** owner-approved crates.io publication and community feedback.
 
 ## Repository layout
 
 - `src/` — Rust crate (`analyzer.rs`, `config.rs`, `tokenizer.rs`,
-  `normalize.rs`, `stopwords.rs`, and `stemmer/` available at this stage).
+  `normalize.rs`, `stopwords.rs`, and `stemmer/`).
 - `cli/` — interactive CLI for trying the tokenizer (`cargo run -p tantivy-arabic-cli`). See [`cli/README.md`](cli/README.md).
 - `examples/` — runnable examples (analyzer demo, configuration/option-effects
   demo with two configured analyzers, Tantivy search over the evaluation
@@ -717,6 +853,8 @@ cargo run --example snowball_demo --features snowball
   tokenizer tables, golden test vectors, evaluation corpus and results report
   (`data/eval/report.md`), SQLite mirror, licenses, and build/validation
   scripts. See [`data/README.md`](data/README.md).
+- `CHANGELOG.md` — release notes in Keep a Changelog format (current entry:
+  0.1.0). `LICENSE-APACHE` and `LICENSE-MIT` hold the project licenses.
 
 ## Data package checks
 
@@ -728,11 +866,52 @@ python -X utf8 data/tools/validate_data.py
 The first command must print `ALL VALIDATIONS PASSED`, and the second must
 print `DATA PACKAGE VALID`.
 
+## Data sources and licenses
+
+The crate embeds the verified data package in `data/` (442 stop words, golden
+vectors, and the evaluation corpus), and the package is included in the
+published crate. Provenance and license summary:
+
+| Data | Origin | License |
+|---|---|---|
+| 88 normalized Arabic stop words | Apache Lucene `ar/stopwords.txt` (Jacques Savoy list) | BSD-3-Clause (original header kept) |
+| 432 normalized ISO stop words | [stopwords-iso](https://github.com/stopwords-iso/stopwords-iso) © 2020 Gene Diaz | MIT |
+| 49 curated stop-word additions, evaluation corpus and queries, project golden cases | original work for this project | MIT OR Apache-2.0 |
+| Lucene test vectors (normalization, stemming, analyzer examples) | Apache Lucene `analysis/ar` tests | Apache-2.0 |
+| Optional Snowball stemmer | `tantivy-stemmers` 0.4 (Snowball Arabic algorithm by Assem Chelli and Abdelkrim Aries) | BSD-3-Clause |
+
+Full license texts are in `data/LICENSES/` (`Apache-2.0.txt`,
+`BSD-3-Clause.txt`, `MIT-stopwords-iso.txt`), with details in
+[`data/README.md`](data/README.md) and
+[`data/sources/README.md`](data/sources/README.md).
+
+**No GPLv3+ data is included.** Upstream Snowball test data
+(`snowball-data/arabic`) derives from a GPLv3+ word list, so it is deliberately
+excluded from this repository and crate; all Snowball examples and tests are
+original.
+
+## Acknowledgements
+
+This project builds on the Arabic analysis work of [Apache Lucene](https://lucene.apache.org/)
+(Apache-2.0). The light stemmer is a literal translation of Lucene's
+`ArabicStemmer`; the Lucene stop-word list and normalization/stemming test
+vectors come from Lucene; and the normalization behavior is compared with
+Lucene's `ArabicNormalizer` throughout the docs and examples. Thanks also to
+[Tantivy](https://github.com/quickwit-oss/tantivy) for the tokenizer and search
+engine APIs, to [stopwords-iso](https://github.com/stopwords-iso/stopwords-iso)
+© 2020 Gene Diaz (MIT) for the expanded stop-word list, to Jacques Savoy for
+the BSD-licensed stop-word list distributed with Lucene, and to Assem Chelli
+and Abdelkrim Aries for the Snowball Arabic stemming algorithm
+(BSD-3-Clause, via `tantivy-stemmers`).
+
 ## License
 
-Licensed under either of
+The crate code and original project data are dual-licensed under either of
 
 - [Apache License, Version 2.0](LICENSE-APACHE)
 - [MIT license](LICENSE-MIT)
 
-at your option.
+at your option. Third-party data and the optional Snowball dependency keep
+their own licenses as described in
+[Data sources and licenses](#data-sources-and-licenses); full texts are in
+`data/LICENSES/` and in the dependency crates.

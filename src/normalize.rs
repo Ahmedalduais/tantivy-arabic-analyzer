@@ -26,6 +26,24 @@
 //! hamza letter followed by a conflicting combining hamza (`أ` + `U+0655`),
 //! and keeping diacritics while stripping tatweel between out-of-order
 //! harakat (`U+064F` + tatweel + `U+064B`).
+//!
+//! # Example
+//!
+//! ```
+//! use tantivy::tokenizer::TextAnalyzer;
+//! use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter};
+//! use tantivy_tokenizer_api::TokenStream;
+//!
+//! let mut analyzer = TextAnalyzer::builder(ArabicTokenizer::new())
+//!     .filter(NormalizationFilter::default())
+//!     .build();
+//! let mut stream = analyzer.token_stream("الْأَسْئِلَةُ في المَكْتَبَةِ");
+//! let mut tokens = Vec::new();
+//! while let Some(token) = stream.next() {
+//!     tokens.push(token.text.clone());
+//! }
+//! assert_eq!(tokens, ["الاسئلة", "في", "المكتبة"]);
+//! ```
 
 use std::mem;
 
@@ -154,24 +172,61 @@ impl NormalizationFilter {
     /// marbuta and alef maksura stay unchanged unless enabled explicitly.
     ///
     /// This is the same as [`NormalizationFilter::default`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::new();
+    /// assert!(filter.strips_diacritics());
+    /// assert!(!filter.normalizes_ta_marbuta());
+    /// ```
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Enables or disables removal of Arabic diacritics (`U+064B`–`U+0652`
     /// and the superscript alef `U+0670`).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().strip_diacritics(false);
+    /// assert!(!filter.strips_diacritics());
+    /// ```
     pub fn strip_diacritics(mut self, enabled: bool) -> Self {
         self.strip_diacritics = enabled;
         self
     }
 
     /// Enables or disables removal of tatweel (`U+0640`).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().strip_tatweel(false);
+    /// assert!(!filter.strips_tatweel());
+    /// ```
     pub fn strip_tatweel(mut self, enabled: bool) -> Self {
         self.strip_tatweel = enabled;
         self
     }
 
     /// Enables or disables mapping of `آ`, `أ`, `إ`, and `ٱ` to plain alef `ا`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().normalize_alef(false);
+    /// assert!(!filter.normalizes_alef());
+    /// ```
     pub fn normalize_alef(mut self, enabled: bool) -> Self {
         self.normalize_alef = enabled;
         self
@@ -179,6 +234,15 @@ impl NormalizationFilter {
 
     /// Enables or disables mapping of ta marbuta `ة` to `ه`. Disabled by
     /// default because the mapping can blur semantically different words.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().normalize_ta_marbuta(true);
+    /// assert!(filter.normalizes_ta_marbuta());
+    /// ```
     pub fn normalize_ta_marbuta(mut self, enabled: bool) -> Self {
         self.normalize_ta_marbuta = enabled;
         self
@@ -186,12 +250,30 @@ impl NormalizationFilter {
 
     /// Enables or disables mapping of alef maksura `ى` to `ي`. Disabled by
     /// default because the mapping can blur semantically different words.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().normalize_alef_maksura(true);
+    /// assert!(filter.normalizes_alef_maksura());
+    /// ```
     pub fn normalize_alef_maksura(mut self, enabled: bool) -> Self {
         self.normalize_alef_maksura = enabled;
         self
     }
 
     /// Enables or disables lowercasing of ASCII Latin letters `A`–`Z`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().lowercase_latin(false);
+    /// assert!(!filter.lowercases_latin());
+    /// ```
     pub fn lowercase_latin(mut self, enabled: bool) -> Self {
         self.lowercase_latin = enabled;
         self
@@ -200,42 +282,107 @@ impl NormalizationFilter {
     /// Enables or disables folding of Arabic-Indic (`٠`–`٩`, `U+0660`–`U+0669`)
     /// and Extended Arabic-Indic (`۰`–`۹`, `U+06F0`–`U+06F9`) digits to ASCII
     /// `0`–`9`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// let filter = NormalizationFilter::default().normalize_digits(false);
+    /// assert!(!filter.normalizes_digits());
+    /// ```
     pub fn normalize_digits(mut self, enabled: bool) -> Self {
         self.normalize_digits = enabled;
         self
     }
 
     /// Returns `true` when diacritics removal is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(NormalizationFilter::default().strips_diacritics());
+    /// ```
     pub fn strips_diacritics(&self) -> bool {
         self.strip_diacritics
     }
 
     /// Returns `true` when tatweel removal is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(NormalizationFilter::default().strips_tatweel());
+    /// ```
     pub fn strips_tatweel(&self) -> bool {
         self.strip_tatweel
     }
 
     /// Returns `true` when alef unification is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(NormalizationFilter::default().normalizes_alef());
+    /// ```
     pub fn normalizes_alef(&self) -> bool {
         self.normalize_alef
     }
 
     /// Returns `true` when ta marbuta unification is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(!NormalizationFilter::default().normalizes_ta_marbuta());
+    /// ```
     pub fn normalizes_ta_marbuta(&self) -> bool {
         self.normalize_ta_marbuta
     }
 
     /// Returns `true` when alef maksura unification is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(!NormalizationFilter::default().normalizes_alef_maksura());
+    /// ```
     pub fn normalizes_alef_maksura(&self) -> bool {
         self.normalize_alef_maksura
     }
 
     /// Returns `true` when Latin lowercasing is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(NormalizationFilter::default().lowercases_latin());
+    /// ```
     pub fn lowercases_latin(&self) -> bool {
         self.lowercase_latin
     }
 
     /// Returns `true` when digit folding is enabled.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::NormalizationFilter;
+    ///
+    /// assert!(NormalizationFilter::default().normalizes_digits());
+    /// ```
     pub fn normalizes_digits(&self) -> bool {
         self.normalize_digits
     }
@@ -255,6 +402,18 @@ impl TokenFilter for NormalizationFilter {
 
 /// [`Tokenizer`] produced by applying [`NormalizationFilter`] to another
 /// tokenizer.
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter};
+/// use tantivy_tokenizer_api::{TokenFilter, TokenStream, Tokenizer};
+///
+/// let mut tokenizer = NormalizationFilter::default().transform(ArabicTokenizer::new());
+/// let mut stream = tokenizer.token_stream("الْأَسْئِلَةُ");
+/// assert!(stream.advance());
+/// assert_eq!(stream.token().text, "الاسئلة");
+/// ```
 #[derive(Clone, Debug)]
 pub struct NormalizationTokenizer<T> {
     tokenizer: T,
@@ -276,6 +435,18 @@ impl<T: Tokenizer> Tokenizer for NormalizationTokenizer<T> {
 }
 
 /// [`TokenStream`] produced by [`NormalizationTokenizer`].
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::{ArabicTokenizer, NormalizationFilter};
+/// use tantivy_tokenizer_api::{TokenFilter, TokenStream, Tokenizer};
+///
+/// let mut tokenizer = NormalizationFilter::default().transform(ArabicTokenizer::new());
+/// let mut stream = tokenizer.token_stream("الْأَسْئِلَةُ");
+/// let token = stream.next().expect("one normalized token");
+/// assert_eq!(token.text, "الاسئلة");
+/// ```
 pub struct NormalizationTokenStream<'a, T> {
     tail: T,
     filter: &'a NormalizationFilter,

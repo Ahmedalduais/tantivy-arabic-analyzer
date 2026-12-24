@@ -202,6 +202,18 @@ pub struct ArabicAnalyzerConfig {
     /// stays `أحمد` instead of becoming `احمد`. The seven option flags below
     /// are ignored in that case.
     ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     normalize: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.normalize);
+    /// ```
+    ///
     /// [`NormalizationFilter`]: crate::NormalizationFilter
     pub normalize: bool,
     /// Removes Arabic diacritics (`U+064B`–`U+0652`) and the superscript
@@ -209,17 +221,53 @@ pub struct ArabicAnalyzerConfig {
     ///
     /// Effect: `كِتَاب` → `كتاب` and `هَٰذَا` → `هذا`. Disabling it keeps
     /// `كِتَاب` and `هَٰذَا` (with NFC still applied).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     strip_diacritics: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.strip_diacritics);
+    /// ```
     pub strip_diacritics: bool,
     /// Removes tatweel (`U+0640`). Used only when [`Self::normalize`] is
     /// `true`.
     ///
     /// Effect: `كـــتاب` → `كتاب`. Disabling it keeps `كـــتاب`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     strip_tatweel: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.strip_tatweel);
+    /// ```
     pub strip_tatweel: bool,
     /// Maps `آ`, `أ`, `إ`, and `ٱ` to plain alef `ا`. Used only when
     /// [`Self::normalize`] is `true`.
     ///
     /// Effect: `أحمد` → `احمد` (also `آدم` → `ادم`, `إبراهيم` → `ابراهيم`,
     /// `ٱلكتاب` → `الكتاب`). Disabling it keeps `أحمد` after the other steps.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     normalize_alef: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.normalize_alef);
+    /// ```
     pub normalize_alef: bool,
     /// Maps ta marbuta `ة` to `ه`. Enabled in the `arabic_search` and
     /// `lucene_compatible` presets to match the data-package reference
@@ -230,6 +278,18 @@ pub struct ArabicAnalyzerConfig {
     /// light stemmer still has `ة` in its suffix table, so `المكتبة` stems to
     /// `مكتب` either way.
     ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     normalize_ta_marbuta: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.normalize_ta_marbuta);
+    /// ```
+    ///
     /// [`NormalizationFilter::default`]: crate::NormalizationFilter::default
     pub normalize_ta_marbuta: bool,
     /// Maps alef maksura `ى` to `ي`. Enabled in the `arabic_search` and
@@ -239,6 +299,18 @@ pub struct ArabicAnalyzerConfig {
     ///
     /// Effect: `مصطفى` → `مصطفي`. Disabling it keeps `مصطفى`.
     ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     normalize_alef_maksura: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.normalize_alef_maksura);
+    /// ```
+    ///
     /// [`NormalizationFilter::default`]: crate::NormalizationFilter::default
     pub normalize_alef_maksura: bool,
     /// Lowercases ASCII Latin `A`–`Z`. Used only when [`Self::normalize`] is
@@ -247,6 +319,18 @@ pub struct ArabicAnalyzerConfig {
     /// Effect: `Hello` → `hello` and `RUST` → `rust`. Disabling it keeps
     /// `Hello` and `RUST`. Lucene's `ArabicNormalizer` leaves Latin case
     /// unchanged; lowercasing is a documented project extension.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     lowercase_latin: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.lowercase_latin);
+    /// ```
     pub lowercase_latin: bool,
     /// Folds Arabic-Indic and Extended Arabic-Indic digits to ASCII `0`–`9`.
     /// Used only when [`Self::normalize`] is `true`.
@@ -254,6 +338,18 @@ pub struct ArabicAnalyzerConfig {
     /// Effect: `١٢٣` → `123` and `۱۲۳` → `123`. Disabling it keeps `١٢٣`
     /// and `۱۲۳`. Lucene's `ArabicNormalizer` leaves Arabic-Indic digits
     /// unchanged; digit folding is a documented project extension.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     normalize_digits: false,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert!(!config.normalize_digits);
+    /// ```
     pub normalize_digits: bool,
     /// Stop-word filter configuration.
     ///
@@ -263,6 +359,19 @@ pub struct ArabicAnalyzerConfig {
     /// `lucene_compatible` uses the 88-word [`LUCENE_AR_STOPWORDS`] list, and
     /// `minimal` disables the filter. For example, with `arabic_search`,
     /// `في` is removed from `والكتابُ في المكتبةِ`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzerConfig, StopWordFilter};
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     stopwords: StopWordFilter::empty().with_stopwords(["في", "على"]),
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert_eq!(config.stopwords.custom_stopword_count(), 2);
+    /// assert!(!config.stopwords.uses_default_stopwords());
+    /// ```
     pub stopwords: StopWordFilter,
     /// Stemming algorithm, or `None` to leave tokens unstemmed.
     ///
@@ -271,6 +380,24 @@ pub struct ArabicAnalyzerConfig {
     /// into `كتاب`. With the optional `snowball` feature,
     /// `StemmerKind::Snowball` can be selected as well. `None` disables the
     /// stemming stage.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzerConfig, StemmerKind};
+    ///
+    /// let config = ArabicAnalyzerConfig {
+    ///     stemmer: Some(StemmerKind::Light),
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert_eq!(config.stemmer, Some(StemmerKind::Light));
+    ///
+    /// let unstemmed = ArabicAnalyzerConfig {
+    ///     stemmer: None,
+    ///     ..ArabicAnalyzerConfig::default()
+    /// };
+    /// assert_eq!(unstemmed.stemmer, None);
+    /// ```
     pub stemmer: Option<StemmerKind>,
 }
 
@@ -288,6 +415,17 @@ impl ArabicAnalyzerConfig {
     /// configuration), keeps the embedded 442-word default stop list, and
     /// selects the light stemmer. It is identical to
     /// [`ArabicAnalyzerConfig::default`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::{ArabicAnalyzerConfig, StemmerKind};
+    ///
+    /// let preset = ArabicAnalyzerConfig::arabic_search();
+    /// assert_eq!(preset, ArabicAnalyzerConfig::default());
+    /// assert_eq!(preset.stemmer, Some(StemmerKind::Light));
+    /// assert!(preset.stopwords.uses_default_stopwords());
+    /// ```
     pub fn arabic_search() -> Self {
         Self {
             normalize: true,
@@ -309,6 +447,17 @@ impl ArabicAnalyzerConfig {
     /// [`ArabicAnalyzerConfig::arabic_search`], but replaces the stop list
     /// with the 88 normalized words of [`LUCENE_AR_STOPWORDS`]
     /// (`data/stopwords/lucene-ar-normalized.txt`).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let preset = ArabicAnalyzerConfig::lucene_compatible();
+    /// assert!(preset.normalize);
+    /// assert_eq!(preset.stopwords.custom_stopword_count(), 88);
+    /// assert!(!preset.stopwords.uses_default_stopwords());
+    /// ```
     pub fn lucene_compatible() -> Self {
         Self {
             stopwords: StopWordFilter::empty().with_stopwords(LUCENE_AR_STOPWORDS),
@@ -322,6 +471,17 @@ impl ArabicAnalyzerConfig {
     /// disabled, so the analyzer returns exactly the tokens produced by
     /// [`ArabicTokenizer`](crate::ArabicTokenizer), including diacritics and
     /// original letter forms.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicAnalyzerConfig;
+    ///
+    /// let preset = ArabicAnalyzerConfig::minimal();
+    /// assert!(!preset.normalize);
+    /// assert_eq!(preset.stemmer, None);
+    /// assert!(!preset.stopwords.is_enabled());
+    /// ```
     pub fn minimal() -> Self {
         Self {
             normalize: false,

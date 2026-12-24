@@ -103,6 +103,7 @@
 //! [Tantivy]: https://github.com/quickwit-oss/tantivy
 
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 pub mod analyzer;
 pub mod config;
@@ -139,6 +140,6 @@ mod tests {
     #[test]
     fn package_metadata() {
         assert_eq!(env!("CARGO_PKG_NAME"), "tantivy-arabic-analyzer");
-        assert_eq!(env!("CARGO_PKG_VERSION"), "0.0.1");
+        assert_eq!(env!("CARGO_PKG_VERSION"), "0.1.0");
     }
 }

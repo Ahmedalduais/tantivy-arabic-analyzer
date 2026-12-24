@@ -1,4 +1,19 @@
 //! Arabic-aware tokenizer for Tantivy.
+//!
+//! # Example
+//!
+//! ```
+//! use tantivy_arabic_analyzer::ArabicTokenizer;
+//! use tantivy_tokenizer_api::{TokenStream, Tokenizer};
+//!
+//! let mut tokenizer = ArabicTokenizer::new();
+//! let mut stream = tokenizer.token_stream("الكتابُ في المكتبةِ");
+//! let mut tokens = Vec::new();
+//! while let Some(token) = stream.next() {
+//!     tokens.push(token.text.clone());
+//! }
+//! assert_eq!(tokens, ["الكتابُ", "في", "المكتبةِ"]);
+//! ```
 
 use std::str::CharIndices;
 
@@ -55,12 +70,36 @@ pub struct ArabicTokenizer {
 
 impl ArabicTokenizer {
     /// Creates a new [`ArabicTokenizer`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use tantivy_arabic_analyzer::ArabicTokenizer;
+    /// use tantivy_tokenizer_api::{TokenStream, Tokenizer};
+    ///
+    /// let mut tokenizer = ArabicTokenizer::new();
+    /// let mut stream = tokenizer.token_stream("الكتابُ");
+    /// assert!(stream.advance());
+    /// assert_eq!(stream.token().text, "الكتابُ");
+    /// ```
     pub fn new() -> Self {
         Self::default()
     }
 }
 
 /// Token stream produced by [`ArabicTokenizer`].
+///
+/// # Example
+///
+/// ```
+/// use tantivy_arabic_analyzer::ArabicTokenizer;
+/// use tantivy_tokenizer_api::{TokenStream, Tokenizer};
+///
+/// let mut tokenizer = ArabicTokenizer::new();
+/// let mut stream = tokenizer.token_stream("الكتابُ في المكتبةِ");
+/// assert!(stream.advance());
+/// assert_eq!(stream.token().text, "الكتابُ");
+/// ```
 pub struct ArabicTokenStream<'a> {
     text: &'a str,
     chars: CharIndices<'a>,
