@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-24
+## [0.1.0] - 2026-12-25
 
 ### Added
 
+- Published release (S15): `tantivy-arabic-analyzer` 0.1.0 released on
+  crates.io with docs.rs built using all features, followed by a clean
+  consumer project check and community outreach.
 - Strict CI and release hardening (S14): `.github/workflows/ci.yml` now runs,
   on both `stable` and MSRV `1.88.0`, `cargo fmt --check`, clippy (default and
   all features), `--no-default-features` and `--features snowball` builds,

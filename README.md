@@ -1,11 +1,16 @@
 # tantivy-arabic-analyzer
 
 [![CI](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmedalduais/tantivy-arabic-analyzer/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/tantivy-arabic-analyzer.svg)](https://crates.io/crates/tantivy-arabic-analyzer)
+[![docs.rs](https://docs.rs/tantivy-arabic-analyzer/badge.svg)](https://docs.rs/tantivy-arabic-analyzer)
 
 Arabic language support for [Tantivy](https://github.com/quickwit-oss/tantivy):
 tokenizer, normalization, stop words, and stemming.
 
-> **Status:** v0.1.0 is release-ready (S14, 2026-12-24). `ArabicAnalyzer`
+> **Status:** v0.1.0 is published on
+> [crates.io](https://crates.io/crates/tantivy-arabic-analyzer) and
+> [docs.rs](https://docs.rs/tantivy-arabic-analyzer) (S15, 2026-12-25).
+> `ArabicAnalyzer`
 > (config, presets, optional builder, and Tantivy
 > registration), `ArabicTokenizer`, `NormalizationFilter`, `StopWordFilter`, and
 > `StemmerFilter` (light stemming by default, plus optional Snowball stemming
@@ -24,9 +29,9 @@ tokenizer, normalization, stop words, and stemming.
 > Strict CI on stable and MSRV 1.88.0 (fmt, clippy, default/no-default/
 > all-features tests, `--features snowball` build, docs with `-D warnings`,
 > data package validation), nightly-only `cargo-fuzz` targets in
-> [`fuzz/`](fuzz/README.md), the `v0.1.0` tag, and a passing
-> `cargo publish --dry-run` complete the release preparation. The crate is not
-> yet published to crates.io; publication and community feedback follow in S15.
+> [`fuzz/`](fuzz/README.md), and the `v0.1.0` tag complete the release. The
+> crate is published on crates.io and documented on docs.rs; feedback is
+> welcome via GitHub Issues.
 
 ## The problem
 
@@ -90,15 +95,6 @@ To enable the optional, off-by-default Snowball stemmer as well:
 [dependencies]
 tantivy-arabic-analyzer = { version = "0.1", features = ["snowball"] }
 ```
-
-> Until v0.1.0 is published on crates.io, depend on the repository instead:
->
-> ```toml
-> tantivy-arabic-analyzer = { git = "https://github.com/Ahmedalduais/tantivy-arabic-analyzer" }
-> ```
->
-> or use `tantivy-arabic-analyzer = { path = "../tantivy-arabic-analyzer" }` for
-> a local checkout.
 
 ## Quick start
 
@@ -820,6 +816,9 @@ cargo run --example snowball_demo --features snowball
 
 ## Roadmap
 
+- **Done (S15, 2026-12-25):** published `0.1.0` on crates.io, docs.rs build
+  with all features enabled, clean-consumer check, GitHub Release, and
+  community outreach (Tantivy issue #1417 follow-up and README link PR #3370).
 - **Done (S14, 2026-12-24):** strict CI (fmt, clippy, default/no-default/
   all-features tests, snowball build, docs with `-D warnings`, data package
   validation) on stable and MSRV 1.88.0; nightly-only `cargo-fuzz` workflow;
@@ -827,7 +826,6 @@ cargo run --example snowball_demo --features snowball
 - **Done (S13, 2026-12-24):** final README, rustdoc with runnable examples for
   every public item, CHANGELOG entry for 0.1.0, final `Cargo.toml` metadata,
   and a verified `cargo package` build with reviewed contents.
-- **Next (S15):** owner-approved crates.io publication and community feedback.
 
 ## CI and fuzzing
 
