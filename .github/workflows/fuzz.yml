@@ -1,0 +1,59 @@
+name: Fuzz (nightly)
+
+# Fuzzing runs on a nightly schedule only (owner decision, S9). It is
+# intentionally not part of the per-push CI workflow.
+on:
+  schedule:
+    # Every day at 02:17 UTC.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: cargo-fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Override rust-toolchain.toml so cargo-fuzz uses the nightly toolchain.
+      RUSTUP_TOOLCHAIN: nightly
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - analyze
+          - normalize
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust nightly
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz -> target
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+
+      - name: Fuzz ${{ matrix.target }} for 120 seconds
+        run: >-
+          cargo fuzz run ${{ matrix.target }} --
+          -max_total_time=120
+          -max_len=4096
+          -rss_limit_mb=4096
+          -print_final_stats=1
+
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore

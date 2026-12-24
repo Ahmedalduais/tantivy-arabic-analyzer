@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Strict CI and release hardening (S14): `.github/workflows/ci.yml` now runs,
+  on both `stable` and MSRV `1.88.0`, `cargo fmt --check`, clippy (default and
+  all features), `--no-default-features` and `--features snowball` builds,
+  tests with default, no-default, and all features, and rustdoc with
+  `RUSTDOCFLAGS="-D warnings"` (default and all features); the data package
+  validation job remains. Added nightly-only `cargo-fuzz` targets under `fuzz/`
+  (`analyze` for the full analyzer across presets and custom configurations,
+  `normalize` for the tokenizer + normalization stage) checking no-panic,
+  non-empty tokens, valid UTF-8 offsets, strictly increasing positions,
+  non-overlap, and exact mapping of surviving tokens to raw tokenizer tokens.
+  Added `.github/workflows/fuzz.yml`, scheduled nightly at 02:17 UTC plus
+  manual `workflow_dispatch` (120 seconds per target, crash artifacts
+  uploaded), intentionally outside the per-push CI. Tagged `v0.1.0` and
+  verified `cargo publish --dry-run`. Recorded an optional local test-coverage
+  report (`cargo llvm-cov --workspace --all-features --summary-only`): 96.70%
+  of lines workspace-wide and 97.87% for the library `src/`.
 - Documentation and packaging (S13): a complete `README.md` covering the
   problem, the analyzer pipeline, installation and a copy-paste quick start,
   usage, configuration and presets, Tantivy search integration, tokenizer and
@@ -197,6 +213,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Packaging (S14): `fuzz/` is excluded from the Cargo workspace and from the
+  published package, so `cargo package` and `cargo publish` never include fuzz
+  targets or their lockfile.
 - Release metadata (S13): bumped the crate and test CLI to version `0.1.0`
   and excluded repository-only files (`.github`, `.gitignore`,
   `rust-toolchain.toml`, `rustfmt.toml`) from the published package. No
